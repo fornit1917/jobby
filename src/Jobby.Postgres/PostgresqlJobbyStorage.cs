@@ -136,7 +136,7 @@ internal class PostgresqlJobbyStorage : IJobbyStorage
 
         await using var conn = await _dataSourceProvider.GetDataSource().OpenConnectionAsync();
         await using var transaction = await conn.BeginTransactionAsync();
-        
+
         await _findAndDeleteLostServersCommand.ExecuteInTransactionAsync(conn, transaction, minLastHeartbeat, deletedServerIds);
         if (deletedServerIds.Count > 0)
         {

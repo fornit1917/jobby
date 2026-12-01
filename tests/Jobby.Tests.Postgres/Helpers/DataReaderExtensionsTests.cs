@@ -103,6 +103,7 @@ public class DataReaderExtensionsTests
             ["job_name"] = "StuckJob",
             ["can_be_restarted"] = true,
             ["server_id"] = "lost-server",
+            ["serializable_group_id"] = "group-1",
         };
         await using var reader = new FakeDbDataReader(row);
 
@@ -113,6 +114,26 @@ public class DataReaderExtensionsTests
         Assert.Equal("StuckJob", stuckJob.JobName);
         Assert.True(stuckJob.CanBeRestarted);
         Assert.Equal("lost-server", stuckJob.ServerId);
+        Assert.Equal("group-1", stuckJob.SerializableGroupId);
+    }
+
+    [Fact]
+    public async Task GetStuckJobAsync_NullGroup_MapsToNull()
+    {
+        var row = new Dictionary<string, object?>
+        {
+            ["id"] = Guid.NewGuid(),
+            ["job_name"] = "StuckJob",
+            ["can_be_restarted"] = false,
+            ["server_id"] = "lost-server",
+            ["serializable_group_id"] = null,
+        };
+        await using var reader = new FakeDbDataReader(row);
+
+        var stuckJob = await reader.GetStuckJobAsync();
+
+        Assert.NotNull(stuckJob);
+        Assert.Null(stuckJob!.SerializableGroupId);
     }
 
     [Fact]

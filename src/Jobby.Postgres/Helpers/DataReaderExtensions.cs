@@ -53,7 +53,8 @@ internal static class DataReaderExtensions
             Id = reader.GetGuid(reader.GetOrdinal("id")),
             JobName = reader.GetString(reader.GetOrdinal("job_name")),
             CanBeRestarted = reader.GetBoolean(reader.GetOrdinal("can_be_restarted")),
-            ServerId = reader.GetString(reader.GetOrdinal("server_id"))
+            ServerId = reader.GetString(reader.GetOrdinal("server_id")),
+            SerializableGroupId = reader.GetNullableString("serializable_group_id")
         };
         return job;
     }

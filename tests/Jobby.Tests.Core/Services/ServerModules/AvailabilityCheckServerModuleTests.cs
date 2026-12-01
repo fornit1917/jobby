@@ -51,6 +51,68 @@ public class AvailabilityCheckServerModuleTests
         Assert.Equal(TimeSpan.FromSeconds(settings.MaxNoHeartbeatIntervalSeconds), usedMaxNoHeartbeatInterval.Value);
     }
 
+    [Fact]
+    public async Task StuckGroupLockerJob_LogsWarningAboutManualGroupUnlocking()
+    {
+        var settings = new JobbyServerSettings
+        {
+            MaxDegreeOfParallelism = 1,
+            TakeToProcessingBatchSize = 1,
+            DbErrorPauseMs = 1,
+            HeartbeatIntervalSeconds = 1,
+            MaxNoHeartbeatIntervalSeconds = 10,
+        };
+
+        var groupId = Guid.NewGuid().ToString();
+        var groupLockerJob = new StuckJobModel
+        {
+            Id = Guid.NewGuid(),
+            JobName = "groupLockerJob",
+            ServerId = "lostServer",
+            SerializableGroupId = groupId,
+            CanBeRestarted = false,
+        };
+        var stuckJobWithoutGroup = new StuckJobModel
+        {
+            Id = Guid.NewGuid(),
+            JobName = "stuckJobWithoutGroup",
+            ServerId = "lostServer",
+            CanBeRestarted = false,
+        };
+
+        List<StuckJobModel>? reportedStuckJobs = null;
+        _storageMock
+            .Setup(x => x.DeleteLostServersAndRestartTheirJobsAsync(It.IsAny<TimeSpan>(), It.IsAny<List<string>>(), It.IsAny<List<StuckJobModel>>()))
+            .Callback<TimeSpan, List<string>, List<StuckJobModel>>((_, deletedServerIds, stuckJobs) =>
+            {
+                if (reportedStuckJobs == null)
+                {
+                    deletedServerIds.Add("lostServer");
+                    stuckJobs.AddRange([groupLockerJob, stuckJobWithoutGroup]);
+                    reportedStuckJobs = stuckJobs;
+                }
+            });
+
+        var availabilityCheckServerModule = CreateAvailabilityCheckServerModule(settings);
+        availabilityCheckServerModule.Start();
+
+        // wait until the module has processed the stuck jobs at least once
+        // (the module keeps running and re-reports the same lists until stopped)
+        await Task.Delay(100, TestContext.Current.CancellationToken);
+        availabilityCheckServerModule.SendStopSignal();
+
+        Assert.NotNull(reportedStuckJobs);
+        _loggerMock.Verify(
+            x => x.Log(
+                LogLevel.Warning,
+                It.IsAny<EventId>(),
+                It.Is<It.IsAnyType>((state, _) => state.ToString()!.Contains(groupId)
+                                                  && state.ToString()!.Contains("group unlocking")),
+                It.IsAny<Exception?>(),
+                It.IsAny<Func<It.IsAnyType, Exception?, string>>()),
+            Times.AtLeastOnce());
+    }
+
     private AvailabilityCheckServerModule CreateAvailabilityCheckServerModule(JobbyServerSettings settings)
     {
         return new AvailabilityCheckServerModule(_storageMock.Object,

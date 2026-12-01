@@ -169,6 +169,8 @@ This feature should be used cautiously because if there are many ready-to-execut
 
 Jobby has a built-in capability to automatically detect groups locked by failed tasks. If Jobby detects a large number of ready-to-execute tasks in such locked groups, it will transition them to a `Frozen` status to prevent negative impact on task execution performance.
 
+A group can also stay locked by a task that was executing on a server which stopped sending heartbeats: if that task has `CanBeRestarted = false`, the heartbeat process deletes the lost server but leaves the job in the `Processing` status, so it becomes a permanent locker of its group. In this case Jobby clears the job's `server_id` and logs a warning — the locker stays permanently stuck (even if the server comes back and the job was actually completed) and the group can only be recovered manually via the unlocking request below, which deletes the stuck locker and unfreezes the group's jobs.
+
 The list of locked groups is shown on the **Locked Groups** page of the [Dashboard](./dashboard#locked-groups), where the unfreezing and unlocking process of a group is started with **Request Unlock**.
 
 The same operations can be performed via the SQL queries below.

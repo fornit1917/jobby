@@ -10,12 +10,15 @@
   - Potentially breaking changes:
     - `IJobbyComponentsConfigurable.UseTracing()` now takes an optional `JobbyTracingSettings?` parameter — external implementations of the interface must be updated to the new signature
     - Job execution spans are now named after the job name (e.g. `DemoJob`) instead of the fixed `JobExecution`, and the `job_name` span tag is removed — update queries, dashboards or alerts that filter on the old name or tag
+- Added the ability to provide `NpgsqlDataSource` through a provider instead of a concrete `NpgsqlDataSource` instance
 - Fixed the job-taking query for queues with `DisableSerializableGroups = true`
   - Previously, if such a queue contained tasks with a populated `SerializableGroupId`, taking a batch failed with an error
   - Now such tasks are skipped by the query and stay in the `Scheduled` status: grouped tasks in such queues are never executed (the same applies to `JobbyServerSettings.DisableSerializableGroups` applied globally)
 - `last_finished_at` is now calculated by the database (`now()` in the UPDATE queries) instead of being computed on the application side
 - The heartbeat now also uses the database clock (`now()`) instead of the application server time
-- Added the ability to provide `NpgsqlDataSource` through a provider instead of a concrete `NpgsqlDataSource` instance
+- Fixed orphaned `Frozen` jobs of permanently locked serializable groups
+  - Previously, when a server was deleted for missing heartbeats while executing a group job with `CanBeRestarted = false`, a later recovery of that server could unlock the group while its frozen jobs stayed `Frozen` forever
+  - Now such a group locker stays permanently stuck even if the server comes back, and a warning is logged — the group is recovered via the unlocking request (dashboard or SQL), which deletes the locker and unfreezes its jobs
 
 ## v1.0.5 (2026-11-01)
 

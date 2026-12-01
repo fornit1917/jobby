@@ -88,6 +88,15 @@ internal class AvailabilityCheckServerModule : IAvailabilityCheckServerModule
                         _logger.LogWarning(
                             "Probably job got stuck and can not be restarted automatically, its server did not send heartbeat, jobName = {JobName}, id = {JobId}",
                             job.JobName, job.Id);
+
+                        if (job.SerializableGroupId != null)
+                        {
+                            _logger.LogWarning(
+                                "Job is a permanent locker of serializable group {GroupId}: the group will stay locked and its jobs frozen " +
+                                "even if the job was actually completed. Manual check and group unlocking via dashboard may be required, " +
+                                "jobName = {JobName}, id = {JobId}",
+                                job.SerializableGroupId, job.JobName, job.Id);
+                        }
                     }
                 }
             }
