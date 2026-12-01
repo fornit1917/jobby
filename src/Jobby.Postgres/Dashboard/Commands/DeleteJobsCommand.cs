@@ -6,12 +6,12 @@ namespace Jobby.Postgres.Dashboard.Commands;
 
 internal sealed class DeleteJobsCommand
 {
-    private readonly NpgsqlDataSource _dataSource;
+    private readonly IJobbyPostgresqlDataSourceProvider _dataSourceProvider;
     private readonly string _sql;
 
-    public DeleteJobsCommand(NpgsqlDataSource dataSource, PostgresqlStorageSettings settings)
+    public DeleteJobsCommand(IJobbyPostgresqlDataSourceProvider dataSourceProvider, PostgresqlStorageSettings settings)
     {
-        _dataSource = dataSource;
+        _dataSourceProvider = dataSourceProvider;
 
         // Never delete running jobs, recurrent definitions, or serializable-group lockers here.
         _sql = $@"
@@ -24,7 +24,7 @@ internal sealed class DeleteJobsCommand
 
     public async Task<int> ExecuteAsync(IReadOnlyList<Guid> ids, CancellationToken cancellationToken)
     {
-        await using var conn = await _dataSource.OpenConnectionAsync(cancellationToken);
+        await using var conn = await _dataSourceProvider.GetDataSource().OpenConnectionAsync(cancellationToken);
         await using var cmd = new NpgsqlCommand(_sql, conn);
         cmd.Parameters.Add(new NpgsqlParameter { Value = ids });
         return await cmd.ExecuteNonQueryAsync(cancellationToken);

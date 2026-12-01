@@ -7,12 +7,12 @@ namespace Jobby.Postgres.Dashboard.Commands;
 
 internal sealed class GetQueueStatusCountsCommand
 {
-    private readonly NpgsqlDataSource _dataSource;
+    private readonly IJobbyPostgresqlDataSourceProvider _dataSourceProvider;
     private readonly string _jobsTable;
 
-    public GetQueueStatusCountsCommand(NpgsqlDataSource dataSource, PostgresqlStorageSettings settings)
+    public GetQueueStatusCountsCommand(IJobbyPostgresqlDataSourceProvider dataSourceProvider, PostgresqlStorageSettings settings)
     {
-        _dataSource = dataSource;
+        _dataSourceProvider = dataSourceProvider;
         _jobsTable = DbName.Jobs(settings);
     }
 
@@ -23,7 +23,7 @@ internal sealed class GetQueueStatusCountsCommand
                      FROM {_jobsTable}
                      GROUP BY queue_name, status, schedule IS NOT NULL
                      ORDER BY queue_name";
-        await using var conn = await _dataSource.OpenConnectionAsync(cancellationToken);
+        await using var conn = await _dataSourceProvider.GetDataSource().OpenConnectionAsync(cancellationToken);
         await using var cmd = new NpgsqlCommand(sql, conn);
         await using var reader = await cmd.ExecuteReaderAsync(cancellationToken);
 

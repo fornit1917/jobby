@@ -7,12 +7,12 @@ namespace Jobby.Postgres.Dashboard.Commands;
 
 internal sealed class GetJobByIdCommand
 {
-    private readonly NpgsqlDataSource _dataSource;
+    private readonly IJobbyPostgresqlDataSourceProvider _dataSourceProvider;
     private readonly string _jobsTable;
 
-    public GetJobByIdCommand(NpgsqlDataSource dataSource, PostgresqlStorageSettings settings)
+    public GetJobByIdCommand(IJobbyPostgresqlDataSourceProvider dataSourceProvider, PostgresqlStorageSettings settings)
     {
-        _dataSource = dataSource;
+        _dataSourceProvider = dataSourceProvider;
         _jobsTable = DbName.Jobs(settings);
     }
 
@@ -25,7 +25,7 @@ internal sealed class GetJobByIdCommand
                    serializable_group_id, lock_group_if_failed, is_exclusive, can_be_restarted, is_group_locker
             FROM {_jobsTable}
             WHERE id = $1";
-        await using var conn = await _dataSource.OpenConnectionAsync(cancellationToken);
+        await using var conn = await _dataSourceProvider.GetDataSource().OpenConnectionAsync(cancellationToken);
         await using var cmd = new NpgsqlCommand(sql, conn);
         cmd.Parameters.Add(new NpgsqlParameter { Value = id });
         await using var reader = await cmd.ExecuteReaderAsync(cancellationToken);

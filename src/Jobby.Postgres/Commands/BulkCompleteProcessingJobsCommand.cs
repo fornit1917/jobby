@@ -6,13 +6,13 @@ namespace Jobby.Postgres.Commands;
 
 internal class BulkCompleteProcessingJobsCommand
 {
-    private readonly NpgsqlDataSource _dataSource;
+    private readonly IJobbyPostgresqlDataSourceProvider _dataSourceProvider;
     private readonly string _completeCommandText;
     private readonly string _completeAndUnlockNextCommandText;
 
-    public BulkCompleteProcessingJobsCommand(NpgsqlDataSource dataSource, PostgresqlStorageSettings settings)
+    public BulkCompleteProcessingJobsCommand(IJobbyPostgresqlDataSourceProvider dataSourceProvider, PostgresqlStorageSettings settings)
     {
-        _dataSource = dataSource;
+        _dataSourceProvider = dataSourceProvider;
 
         _completeCommandText = @$"
             UPDATE {DbName.Jobs(settings)}
@@ -51,7 +51,7 @@ internal class BulkCompleteProcessingJobsCommand
 
     public async Task ExecuteAsync(CompleteJobsBatch jobs)
     {
-        await using var conn = await _dataSource.OpenConnectionAsync();
+        await using var conn = await _dataSourceProvider.GetDataSource().OpenConnectionAsync();
         if (jobs.NextJobIds is { Count: > 0 })
         {
             await using var completeAndUnlockNextCmd = new NpgsqlCommand(_completeAndUnlockNextCommandText, conn);

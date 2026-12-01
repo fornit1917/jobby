@@ -15,9 +15,9 @@ internal sealed class QueueStatusCountsCache
     private readonly object _gate = new();
     private Entry? _entry;
 
-    public QueueStatusCountsCache(NpgsqlDataSource dataSource, PostgresqlStorageSettings settings, TimeSpan duration,
+    public QueueStatusCountsCache(IJobbyPostgresqlDataSourceProvider dataSourceProvider, PostgresqlStorageSettings settings, TimeSpan duration,
         TimeProvider? timeProvider = null)
-        : this(new GetQueueStatusCountsCommand(dataSource, settings).ExecuteAsync, duration, timeProvider)
+        : this(new GetQueueStatusCountsCommand(dataSourceProvider, settings).ExecuteAsync, duration, timeProvider)
     {
     }
 

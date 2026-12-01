@@ -7,15 +7,15 @@ namespace Jobby.Postgres.Dashboard.Commands;
 
 internal sealed class GetLockedGroupsCommand
 {
-    private readonly NpgsqlDataSource _dataSource;
+    private readonly IJobbyPostgresqlDataSourceProvider _dataSourceProvider;
     private readonly string _jobsTable;
     private readonly string _unlockingGroupsTable;
     private readonly string _stuckLocker;
     private readonly string _countSql;
 
-    public GetLockedGroupsCommand(NpgsqlDataSource dataSource, PostgresqlStorageSettings settings)
+    public GetLockedGroupsCommand(IJobbyPostgresqlDataSourceProvider dataSourceProvider, PostgresqlStorageSettings settings)
     {
-        _dataSource = dataSource;
+        _dataSourceProvider = dataSourceProvider;
         _jobsTable = DbName.Jobs(settings);
         _unlockingGroupsTable = DbName.UnlockingGroups(settings);
         _stuckLocker = GroupLockSql.StuckLocker("j", settings);
@@ -24,7 +24,7 @@ internal sealed class GetLockedGroupsCommand
 
     public async Task<long> CountAsync(CancellationToken cancellationToken)
     {
-        await using var conn = await _dataSource.OpenConnectionAsync(cancellationToken);
+        await using var conn = await _dataSourceProvider.GetDataSource().OpenConnectionAsync(cancellationToken);
         return await CountAsync(conn, cancellationToken);
     }
 
@@ -34,7 +34,7 @@ internal sealed class GetLockedGroupsCommand
         var pageSize = Math.Clamp(query.PageSize, 1, 500);
         var page = Math.Max(query.Page, 1);
 
-        await using var conn = await _dataSource.OpenConnectionAsync(cancellationToken);
+        await using var conn = await _dataSourceProvider.GetDataSource().OpenConnectionAsync(cancellationToken);
 
         var total = await CountAsync(conn, cancellationToken);
 

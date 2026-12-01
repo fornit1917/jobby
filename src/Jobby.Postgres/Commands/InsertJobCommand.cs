@@ -6,12 +6,12 @@ namespace Jobby.Postgres.Commands;
 
 internal class InsertJobCommand
 {
-    private readonly NpgsqlDataSource _dataSource;
+    private readonly IJobbyPostgresqlDataSourceProvider _dataSourceProvider;
     private readonly string _commandText;
 
-    public InsertJobCommand(NpgsqlDataSource dataSource, PostgresqlStorageSettings settings)
+    public InsertJobCommand(IJobbyPostgresqlDataSourceProvider dataSourceProvider, PostgresqlStorageSettings settings)
     {
-        _dataSource = dataSource;
+        _dataSourceProvider = dataSourceProvider;
 
         var jobsTableName = DbName.Jobs(settings);
 
@@ -85,7 +85,7 @@ internal class InsertJobCommand
 
     public async Task<Guid> ExecuteAsync(JobCreationModel job)
     {
-        await using var conn = await _dataSource.OpenConnectionAsync();
+        await using var conn = await _dataSourceProvider.GetDataSource().OpenConnectionAsync();
         await using var cmd = CreateCommand(conn, job);
         var id = await cmd.ExecuteScalarAsync();
         return id is Guid guid ? guid : Guid.Empty;
@@ -93,7 +93,7 @@ internal class InsertJobCommand
 
     public Guid Execute(JobCreationModel job)
     {
-        using var conn = _dataSource.OpenConnection();
+        using var conn = _dataSourceProvider.GetDataSource().OpenConnection();
         using var cmd = CreateCommand(conn, job);
         var id = cmd.ExecuteScalar();
         return id is Guid guid ? guid : Guid.Empty;

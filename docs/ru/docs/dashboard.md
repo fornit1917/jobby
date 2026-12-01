@@ -62,6 +62,12 @@ builder.Services.AddJobbyPostgresDashboardStorage(
     sp => sp.GetRequiredService<NpgsqlDataSource>());
 ```
 
+Если хранилище задач настроено через `IJobbyPostgresqlDataSourceProvider` (см. [Подмена Data Source во время работы](./install-and-config.md#подмена-data-source-во-время-работы-редко-нужно)), передайте тот же провайдер и хранилищу дашборда, чтобы оно следовало за сменой data source:
+
+```csharp
+builder.Services.AddJobbyPostgresDashboardStorage(myDataSourceProvider);
+```
+
 Если для Jobby заданы своя схема или префикс таблиц, передайте те же значения хранилищу дашборда, иначе дашборд будет искать задачи не в тех таблицах:
 
 ```csharp

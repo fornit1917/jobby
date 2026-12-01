@@ -7,12 +7,12 @@ namespace Jobby.Postgres.Dashboard.Commands;
 
 internal sealed class GetRecurrentJobsCommand
 {
-    private readonly NpgsqlDataSource _dataSource;
+    private readonly IJobbyPostgresqlDataSourceProvider _dataSourceProvider;
     private readonly string _jobsTable;
 
-    public GetRecurrentJobsCommand(NpgsqlDataSource dataSource, PostgresqlStorageSettings settings)
+    public GetRecurrentJobsCommand(IJobbyPostgresqlDataSourceProvider dataSourceProvider, PostgresqlStorageSettings settings)
     {
-        _dataSource = dataSource;
+        _dataSourceProvider = dataSourceProvider;
         _jobsTable = DbName.Jobs(settings);
     }
 
@@ -32,7 +32,7 @@ internal sealed class GetRecurrentJobsCommand
         var pageSize = Math.Clamp(query.PageSize, 1, 500);
         var page = Math.Max(query.Page, 1);
 
-        await using var conn = await _dataSource.OpenConnectionAsync(cancellationToken);
+        await using var conn = await _dataSourceProvider.GetDataSource().OpenConnectionAsync(cancellationToken);
 
         long total;
         var countSql = $"SELECT COUNT(*) FROM {_jobsTable} {whereSql}";

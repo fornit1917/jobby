@@ -6,13 +6,13 @@ namespace Jobby.Postgres.Commands;
 
 internal class TakeBatchToProcessingCommand
 {
-    private readonly NpgsqlDataSource _dataSource;
+    private readonly IJobbyPostgresqlDataSourceProvider _dataSourceProvider;
     private readonly string _commandText;
     private readonly string _commandForDisabledSerializableGroups;
 
-    public TakeBatchToProcessingCommand(NpgsqlDataSource dataSource, PostgresqlStorageSettings settings)
+    public TakeBatchToProcessingCommand(IJobbyPostgresqlDataSourceProvider dataSourceProvider, PostgresqlStorageSettings settings)
     {
-        _dataSource = dataSource;
+        _dataSourceProvider = dataSourceProvider;
 
         _commandText = $@"SELECT * FROM {DbName.TakeToProcessing(settings)}($1, $2, $3)";
 
@@ -49,7 +49,7 @@ internal class TakeBatchToProcessingCommand
         result.Clear();
 
         var commandText = request.DisableSerializableGroups ? _commandForDisabledSerializableGroups : _commandText;
-        await using var conn = await _dataSource.OpenConnectionAsync();
+        await using var conn = await _dataSourceProvider.GetDataSource().OpenConnectionAsync();
 
         await using var cmd = new NpgsqlCommand(commandText, conn);
         cmd.Parameters.Add(new() { Value = request.QueueName });  // 1

@@ -62,6 +62,12 @@ builder.Services.AddJobbyPostgresDashboardStorage(
     sp => sp.GetRequiredService<NpgsqlDataSource>());
 ```
 
+If the job storage is configured with an `IJobbyPostgresqlDataSourceProvider` (see [Replacing the Data Source at Runtime](./install-and-config.md#replacing-the-data-source-at-runtime-rarely-needed)), pass the same provider to the dashboard storage so it follows the data source changes:
+
+```csharp
+builder.Services.AddJobbyPostgresDashboardStorage(myDataSourceProvider);
+```
+
 If Jobby is configured with a custom schema or table prefix, pass the same values to the dashboard storage, otherwise the dashboard will look for the jobs in the wrong tables:
 
 ```csharp

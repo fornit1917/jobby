@@ -6,12 +6,12 @@ namespace Jobby.Postgres.Commands;
 
 internal class RescheduleProcessingJobCommand
 {
-    private readonly NpgsqlDataSource _dataSource;
+    private readonly IJobbyPostgresqlDataSourceProvider _dataSourceProvider;
     private readonly string _commandText;
 
-    public RescheduleProcessingJobCommand(NpgsqlDataSource dataSource, PostgresqlStorageSettings settings)
+    public RescheduleProcessingJobCommand(IJobbyPostgresqlDataSourceProvider dataSourceProvider, PostgresqlStorageSettings settings)
     {
-        _dataSource = dataSource;
+        _dataSourceProvider = dataSourceProvider;
 
         _commandText = @$"
             UPDATE {DbName.Jobs(settings)}
@@ -29,7 +29,7 @@ internal class RescheduleProcessingJobCommand
 
     public async Task ExecuteAsync(JobExecutionModel job, DateTime scheduledStartTime, string? error)
     {
-        await using var conn = await _dataSource.OpenConnectionAsync();
+        await using var conn = await _dataSourceProvider.GetDataSource().OpenConnectionAsync();
         await using var cmd = new NpgsqlCommand(_commandText, conn);
         cmd.Parameters.Add(new() { Value = scheduledStartTime });
         cmd.Parameters.Add(new() { Value = error as object ?? DBNull.Value });

@@ -15,16 +15,16 @@ internal sealed class GetJobsPagedCommand
         "id, job_name, status, queue_name, created_at, scheduled_start_at, " +
         "last_started_at, last_finished_at, started_count, server_id, serializable_group_id, is_group_locker";
 
-    private readonly NpgsqlDataSource _dataSource;
+    private readonly IJobbyPostgresqlDataSourceProvider _dataSourceProvider;
     private readonly QueueStatusCountsCache _countsCache;
     private readonly string _jobsTable;
     private readonly string _allPartitionsSql;
     private readonly string _queuePartitionsSql;
 
-    public GetJobsPagedCommand(NpgsqlDataSource dataSource, PostgresqlStorageSettings settings,
+    public GetJobsPagedCommand(IJobbyPostgresqlDataSourceProvider dataSourceProvider, PostgresqlStorageSettings settings,
         QueueStatusCountsCache countsCache)
     {
-        _dataSource = dataSource;
+        _dataSourceProvider = dataSourceProvider;
         _countsCache = countsCache;
         _jobsTable = DbName.Jobs(settings);
 
@@ -79,7 +79,7 @@ internal sealed class GetJobsPagedCommand
         var filteredByQueueAndStatusOnly = search is null && query.ScheduledFrom is null && query.ScheduledTo is null;
         var (whereSql, args) = BuildWhere(statuses, queueName, search, query.ScheduledFrom, query.ScheduledTo);
 
-        await using var conn = await _dataSource.OpenConnectionAsync(cancellationToken);
+        await using var conn = await _dataSourceProvider.GetDataSource().OpenConnectionAsync(cancellationToken);
 
         List<DashboardJobListItemDto>? items = null;
         if (filteredByQueueAndStatusOnly && query.SortBy == DashboardJobsSortBy.ScheduledStartAt)

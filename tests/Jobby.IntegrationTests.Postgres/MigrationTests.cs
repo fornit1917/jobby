@@ -20,7 +20,7 @@ public class MigrationTests
     public void Migrate_TwiceWithSameSettings_DoesNotThrow()
     {
         var migrator = new PostgresqlJobbyStorageMigrator(
-            DbHelper.DataSource,
+            DbHelper.StaticProvider,
             new PostgresqlStorageSettings(),
             NullLogger<PostgresqlJobbyStorageMigrator>.Instance);
 
@@ -35,7 +35,7 @@ public class MigrationTests
         try
         {
             var migrator = new PostgresqlJobbyStorageMigrator(
-                DbHelper.DataSource,
+                DbHelper.StaticProvider,
                 new PostgresqlStorageSettings { SchemaName = schema, TablesPrefix = "migp_" },
                 NullLogger<PostgresqlJobbyStorageMigrator>.Instance);
 
@@ -71,7 +71,7 @@ public class MigrationTests
         try
         {
             var migrator = new PostgresqlJobbyStorageMigrator(
-                DbHelper.DataSource,
+                DbHelper.StaticProvider,
                 new PostgresqlStorageSettings { SchemaName = schema },
                 NullLogger<PostgresqlJobbyStorageMigrator>.Instance);
 

@@ -6,14 +6,14 @@ namespace Jobby.Postgres.Commands;
 
 internal class UpdateFromProcessingStatusCommand
 {
-    private readonly NpgsqlDataSource _dataSource;
+    private readonly IJobbyPostgresqlDataSourceProvider _dataSourceProvider;
 
     private readonly string _updateStatusCommandText;
     private readonly string _updateAndUnlockNextCommandText;
 
-    public UpdateFromProcessingStatusCommand(NpgsqlDataSource dataSource, PostgresqlStorageSettings settings)
+    public UpdateFromProcessingStatusCommand(IJobbyPostgresqlDataSourceProvider dataSourceProvider, PostgresqlStorageSettings settings)
     {
-        _dataSource = dataSource;
+        _dataSourceProvider = dataSourceProvider;
 
         _updateStatusCommandText = $@"
             UPDATE {DbName.Jobs(settings)}
@@ -52,7 +52,7 @@ internal class UpdateFromProcessingStatusCommand
 
     public async Task ExecuteAsync(JobExecutionModel job, JobStatus newStatus, string? error)
     {
-        await using var conn = await _dataSource.OpenConnectionAsync();
+        await using var conn = await _dataSourceProvider.GetDataSource().OpenConnectionAsync();
         if (job.NextJobId == null || newStatus != JobStatus.Completed)
         {
             await using var cmd = new NpgsqlCommand(_updateStatusCommandText, conn);

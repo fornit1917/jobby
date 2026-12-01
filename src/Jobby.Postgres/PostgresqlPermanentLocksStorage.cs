@@ -7,15 +7,15 @@ namespace Jobby.Postgres;
 
 internal class PostgresqlPermanentLocksStorage : IPermanentLocksStorage
 {
-    private readonly NpgsqlDataSource _dataSource;
+    private readonly IJobbyPostgresqlDataSourceProvider _dataSourceProvider;
 
     private readonly string _globalLockCommand;
     private readonly string _freezeCommand;
     private readonly string _unlockCommand;
 
-    public PostgresqlPermanentLocksStorage(NpgsqlDataSource dataSource, PostgresqlStorageSettings settings)
+    public PostgresqlPermanentLocksStorage(IJobbyPostgresqlDataSourceProvider dataSourceProvider, PostgresqlStorageSettings settings)
     {
-        _dataSource = dataSource;
+        _dataSourceProvider = dataSourceProvider;
 
         _globalLockCommand = "SELECT pg_advisory_xact_lock(hashtext('jobby_permanent_locks'))";
 
@@ -112,7 +112,7 @@ internal class PostgresqlPermanentLocksStorage : IPermanentLocksStorage
     {
         frozenJobs.Clear();
         
-        await using var conn = await _dataSource.OpenConnectionAsync();
+        await using var conn = await _dataSourceProvider.GetDataSource().OpenConnectionAsync();
 
         await using var tx = await conn.BeginTransactionAsync();
         
@@ -152,7 +152,7 @@ internal class PostgresqlPermanentLocksStorage : IPermanentLocksStorage
 
     public async Task<GroupUnlockingStatusModel?> UnfreezeBatchAndUnlockIfAllUnfrozen()
     {
-        await using var conn = await _dataSource.OpenConnectionAsync();
+        await using var conn = await _dataSourceProvider.GetDataSource().OpenConnectionAsync();
         
         await using var tx = await conn.BeginTransactionAsync();
         

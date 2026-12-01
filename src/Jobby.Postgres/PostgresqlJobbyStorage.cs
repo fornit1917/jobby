@@ -7,7 +7,7 @@ namespace Jobby.Postgres;
 
 internal class PostgresqlJobbyStorage : IJobbyStorage
 {
-    private readonly NpgsqlDataSource _dataSource;
+    private readonly IJobbyPostgresqlDataSourceProvider _dataSourceProvider;
 
     private readonly BulkCompleteProcessingJobsCommand _bulkCompleteProcessingJobsCommand;
     private readonly BulkDeleteProcessingJobsCommand _bulkDeleteProcessingJobsCommand;
@@ -24,24 +24,24 @@ internal class PostgresqlJobbyStorage : IJobbyStorage
     private readonly BulkDeleteNotStartedJobsCommand _bulkDeleteNotStartedJobsCommand;
     private readonly BulkDeleteRecurrentCommand _bulkDeleteRecurrentCommand;
 
-    public PostgresqlJobbyStorage(NpgsqlDataSource dataSource, PostgresqlStorageSettings settings)
+    public PostgresqlJobbyStorage(IJobbyPostgresqlDataSourceProvider dataSourceProvider, PostgresqlStorageSettings settings)
     {
-        _dataSource = dataSource;
+        _dataSourceProvider = dataSourceProvider;
 
-        _bulkCompleteProcessingJobsCommand = new BulkCompleteProcessingJobsCommand(dataSource, settings);
-        _bulkDeleteProcessingJobsCommand = new BulkDeleteProcessingJobsCommand(dataSource, settings);
-        _bulkInsertJobsCommand = new BulkInsertJobsCommand(dataSource, settings);
-        _deleteProcessingJobCommand = new DeleteProcessingJobCommand(dataSource, settings);
-        _insertJobCommand = new InsertJobCommand(dataSource, settings);
-        _rescheduleProcessingJobCommand = new RescheduleProcessingJobCommand(dataSource, settings);
-        _takeBatchToProcessingCommand = new TakeBatchToProcessingCommand(dataSource, settings);
-        _updateFromProcessingStatusCommand = new UpdateFromProcessingStatusCommand(dataSource, settings);
-        _sendHeartbeatCommand = new SendHeartbeatCommand(dataSource, settings);
+        _bulkCompleteProcessingJobsCommand = new BulkCompleteProcessingJobsCommand(dataSourceProvider, settings);
+        _bulkDeleteProcessingJobsCommand = new BulkDeleteProcessingJobsCommand(dataSourceProvider, settings);
+        _bulkInsertJobsCommand = new BulkInsertJobsCommand(dataSourceProvider, settings);
+        _deleteProcessingJobCommand = new DeleteProcessingJobCommand(dataSourceProvider, settings);
+        _insertJobCommand = new InsertJobCommand(dataSourceProvider, settings);
+        _rescheduleProcessingJobCommand = new RescheduleProcessingJobCommand(dataSourceProvider, settings);
+        _takeBatchToProcessingCommand = new TakeBatchToProcessingCommand(dataSourceProvider, settings);
+        _updateFromProcessingStatusCommand = new UpdateFromProcessingStatusCommand(dataSourceProvider, settings);
+        _sendHeartbeatCommand = new SendHeartbeatCommand(dataSourceProvider, settings);
         _findAndDeleteLostServersCommand = new FindAndDeleteLostServersCommands(settings);
         _findAndRestartStuckJobsCommand = new FindAndRestartStuckJobsCommand(settings);
-        _deleteExclusiveJobByNameCommand = new DeleteExclusiveJobByNameCommand(dataSource, settings);
-        _bulkDeleteNotStartedJobsCommand = new BulkDeleteNotStartedJobsCommand(dataSource, settings);
-        _bulkDeleteRecurrentCommand = new BulkDeleteRecurrentCommand(dataSource, settings);
+        _deleteExclusiveJobByNameCommand = new DeleteExclusiveJobByNameCommand(dataSourceProvider, settings);
+        _bulkDeleteNotStartedJobsCommand = new BulkDeleteNotStartedJobsCommand(dataSourceProvider, settings);
+        _bulkDeleteRecurrentCommand = new BulkDeleteRecurrentCommand(dataSourceProvider, settings);
     }
 
     public Task<Guid> InsertJobAsync(JobCreationModel job)
@@ -115,7 +115,7 @@ internal class PostgresqlJobbyStorage : IJobbyStorage
         deletedServerIds.Clear();
         stuckJobs.Clear();
 
-        await using var conn = await _dataSource.OpenConnectionAsync();
+        await using var conn = await _dataSourceProvider.GetDataSource().OpenConnectionAsync();
         await using var transaction = await conn.BeginTransactionAsync();
 
         await _findAndDeleteLostServersCommand.ExecuteInTransactionAsync(conn, transaction, maxNoHeartbeatInterval, deletedServerIds);
@@ -134,7 +134,7 @@ internal class PostgresqlJobbyStorage : IJobbyStorage
         deletedServerIds.Clear();
         stuckJobs.Clear();
 
-        await using var conn = await _dataSource.OpenConnectionAsync();
+        await using var conn = await _dataSourceProvider.GetDataSource().OpenConnectionAsync();
         await using var transaction = await conn.BeginTransactionAsync();
         
         await _findAndDeleteLostServersCommand.ExecuteInTransactionAsync(conn, transaction, minLastHeartbeat, deletedServerIds);

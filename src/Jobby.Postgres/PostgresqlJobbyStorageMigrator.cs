@@ -10,22 +10,22 @@ namespace Jobby.Postgres;
 
 internal class PostgresqlJobbyStorageMigrator : IJobbyStorageMigrator
 {
-    private readonly NpgsqlDataSource _dataSource;
+    private readonly IJobbyPostgresqlDataSourceProvider _dataSourceProvider;
     private readonly PostgresqlStorageSettings _settings;
     private readonly ILogger<PostgresqlJobbyStorageMigrator> _logger;
 
-    public PostgresqlJobbyStorageMigrator(NpgsqlDataSource dataSource,
+    public PostgresqlJobbyStorageMigrator(IJobbyPostgresqlDataSourceProvider dataSourceProvider,
         PostgresqlStorageSettings settings,
         ILogger<PostgresqlJobbyStorageMigrator> logger)
     {
-        _dataSource = dataSource;
+        _dataSourceProvider = dataSourceProvider;
         _settings = settings;
         _logger = logger;
     }
 
     public void Migrate()
     {
-        using var conn = _dataSource.OpenConnection();
+        using var conn = _dataSourceProvider.GetDataSource().OpenConnection();
         var evolve = new Evolve(conn, msg => _logger.LogInformation(msg))
         {
             MetadataTableSchema = _settings.SchemaName,

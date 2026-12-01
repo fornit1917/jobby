@@ -7,14 +7,14 @@ namespace Jobby.Postgres.Dashboard.Commands;
 
 internal sealed class GetLockedGroupByIdCommand
 {
-    private readonly NpgsqlDataSource _dataSource;
+    private readonly IJobbyPostgresqlDataSourceProvider _dataSourceProvider;
     private readonly string _jobsTable;
     private readonly string _unlockingGroupsTable;
     private readonly string _stuckLocker;
 
-    public GetLockedGroupByIdCommand(NpgsqlDataSource dataSource, PostgresqlStorageSettings settings)
+    public GetLockedGroupByIdCommand(IJobbyPostgresqlDataSourceProvider dataSourceProvider, PostgresqlStorageSettings settings)
     {
-        _dataSource = dataSource;
+        _dataSourceProvider = dataSourceProvider;
         _jobsTable = DbName.Jobs(settings);
         _unlockingGroupsTable = DbName.UnlockingGroups(settings);
         _stuckLocker = GroupLockSql.StuckLocker("j", settings);
@@ -22,7 +22,7 @@ internal sealed class GetLockedGroupByIdCommand
 
     public async Task<LockedGroupDetailsDto?> ExecuteAsync(string groupId, CancellationToken cancellationToken)
     {
-        await using var conn = await _dataSource.OpenConnectionAsync(cancellationToken);
+        await using var conn = await _dataSourceProvider.GetDataSource().OpenConnectionAsync(cancellationToken);
 
         var headerSql = $@"
             WITH lockers AS (

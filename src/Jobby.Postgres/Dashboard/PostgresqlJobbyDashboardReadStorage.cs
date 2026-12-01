@@ -15,16 +15,16 @@ internal sealed class PostgresqlJobbyDashboardReadStorage : IJobbyDashboardReadS
     private readonly GetLockedGroupsCommand _getLockedGroupsCommand;
     private readonly GetLockedGroupByIdCommand _getLockedGroupByIdCommand;
 
-    public PostgresqlJobbyDashboardReadStorage(NpgsqlDataSource dataSource, PostgresqlStorageSettings settings,
+    public PostgresqlJobbyDashboardReadStorage(IJobbyPostgresqlDataSourceProvider dataSourceProvider, PostgresqlStorageSettings settings,
         QueueStatusCountsCache countsCache)
     {
         _countsCache = countsCache;
-        _getServersCommand = new GetServersCommand(dataSource, settings);
-        _getJobByIdCommand = new GetJobByIdCommand(dataSource, settings);
-        _getJobsPagedCommand = new GetJobsPagedCommand(dataSource, settings, countsCache);
-        _getRecurrentJobsCommand = new GetRecurrentJobsCommand(dataSource, settings);
-        _getLockedGroupsCommand = new GetLockedGroupsCommand(dataSource, settings);
-        _getLockedGroupByIdCommand = new GetLockedGroupByIdCommand(dataSource, settings);
+        _getServersCommand = new GetServersCommand(dataSourceProvider, settings);
+        _getJobByIdCommand = new GetJobByIdCommand(dataSourceProvider, settings);
+        _getJobsPagedCommand = new GetJobsPagedCommand(dataSourceProvider, settings, countsCache);
+        _getRecurrentJobsCommand = new GetRecurrentJobsCommand(dataSourceProvider, settings);
+        _getLockedGroupsCommand = new GetLockedGroupsCommand(dataSourceProvider, settings);
+        _getLockedGroupByIdCommand = new GetLockedGroupByIdCommand(dataSourceProvider, settings);
     }
 
     public async Task<DashboardStatsDto> GetStatsAsync(CancellationToken cancellationToken = default)

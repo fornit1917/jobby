@@ -13,15 +13,15 @@ internal sealed class PostgresqlJobbyDashboardCommandStorage : IJobbyDashboardCo
     private readonly RequestGroupUnlockCommand _requestGroupUnlockCommand;
     private readonly QueueStatusCountsCache _countsCache;
 
-    public PostgresqlJobbyDashboardCommandStorage(NpgsqlDataSource dataSource, PostgresqlStorageSettings settings,
+    public PostgresqlJobbyDashboardCommandStorage(IJobbyPostgresqlDataSourceProvider dataSourceProvider, PostgresqlStorageSettings settings,
         QueueStatusCountsCache countsCache)
     {
         _countsCache = countsCache;
-        _triggerJobsCommand = new TriggerJobsCommand(dataSource, settings);
-        _retryJobsCommand = new RetryJobsCommand(dataSource, settings);
-        _deleteJobsCommand = new DeleteJobsCommand(dataSource, settings);
-        _deleteRecurrentJobsCommand = new DeleteRecurrentJobsCommand(dataSource, settings);
-        _requestGroupUnlockCommand = new RequestGroupUnlockCommand(dataSource, settings);
+        _triggerJobsCommand = new TriggerJobsCommand(dataSourceProvider, settings);
+        _retryJobsCommand = new RetryJobsCommand(dataSourceProvider, settings);
+        _deleteJobsCommand = new DeleteJobsCommand(dataSourceProvider, settings);
+        _deleteRecurrentJobsCommand = new DeleteRecurrentJobsCommand(dataSourceProvider, settings);
+        _requestGroupUnlockCommand = new RequestGroupUnlockCommand(dataSourceProvider, settings);
     }
 
     public Task<int> TriggerJobsAsync(IReadOnlyList<Guid> ids, DateTime now,

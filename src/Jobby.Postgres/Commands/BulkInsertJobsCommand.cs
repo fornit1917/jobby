@@ -6,12 +6,12 @@ namespace Jobby.Postgres.Commands;
 
 internal class BulkInsertJobsCommand
 {
-    private readonly NpgsqlDataSource _dataSource;
+    private readonly IJobbyPostgresqlDataSourceProvider _dataSourceProvider;
     private readonly string _commandText;
 
-    public BulkInsertJobsCommand(NpgsqlDataSource dataSource, PostgresqlStorageSettings settings)
+    public BulkInsertJobsCommand(IJobbyPostgresqlDataSourceProvider dataSourceProvider, PostgresqlStorageSettings settings)
     {
-        _dataSource = dataSource;
+        _dataSourceProvider = dataSourceProvider;
 
         var jobsTableName = DbName.Jobs(settings);
 
@@ -61,7 +61,7 @@ internal class BulkInsertJobsCommand
         if (jobs is not { Count: > 0 })
             return;
 
-        await using var conn = await _dataSource.OpenConnectionAsync();
+        await using var conn = await _dataSourceProvider.GetDataSource().OpenConnectionAsync();
         await using var batch = new NpgsqlBatch(conn);
         PrepareCommand(batch, jobs);
         await batch.ExecuteNonQueryAsync();
@@ -72,7 +72,7 @@ internal class BulkInsertJobsCommand
         if (jobs is not { Count: > 0 })
             return;
 
-        using var conn = _dataSource.OpenConnection();
+        using var conn = _dataSourceProvider.GetDataSource().OpenConnection();
         using var batch = new NpgsqlBatch(conn);
         PrepareCommand(batch, jobs);
         batch.ExecuteNonQuery();

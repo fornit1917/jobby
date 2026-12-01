@@ -93,8 +93,9 @@ Walk through this algorithm until a command succeeds:
 
 ## Regression Testing
 
-A manual regression suite for the library (26 scenarios: jobs, queues, groups, sequences,
-recurrent jobs, retry, heartbeat, fault tolerance, metrics, tracing, freezing) lives in
+A manual regression suite for the library (27 scenarios: jobs, queues, groups, sequences,
+recurrent jobs, retry, heartbeat, fault tolerance, metrics, tracing, freezing,
+data source provider) lives in
 `.claude/skills/regression-testing/SKILL.md`. When asked to run regression
 testing / регрессионное тестирование, read and follow `SKILL.md` exactly: it runs a disposable
 copy of `samples/Jobby.Samples.AspNet` against PostgreSQL in docker and never modifies

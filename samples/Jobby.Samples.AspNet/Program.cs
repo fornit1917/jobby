@@ -38,6 +38,7 @@ public static class Program
         const string connectionString = "Host=localhost;Username=jobby;Password=jobby;Database=jobby_tests_db;GSS Encryption Mode=Disable";
         var dataSource = NpgsqlDataSource.Create(connectionString);
         builder.Services.AddSingleton(dataSource);
+        builder.Services.AddSingleton<SampleDataSourceProvider>();
 
         var dashboardStorageOptions = new PostgresqlDashboardStorageOptions
         {
@@ -84,8 +85,17 @@ public static class Program
 
             jobbyBuilder.ConfigureJobby((sp, jobby) =>
             {
+                if (appJobbyConfig.UseDataSourceProvider)
+                {
+                    // data source is taken from the provider before every query
+                    jobby.UsePostgresql(sp.GetRequiredService<SampleDataSourceProvider>());
+                }
+                else
+                {
+                    jobby.UsePostgresql(sp.GetRequiredService<NpgsqlDataSource>());
+                }
+
                 jobby
-                    .UsePostgresql(sp.GetRequiredService<NpgsqlDataSource>())
                     .UseServerSettings(new JobbyServerSettings
                     {
                         PollingIntervalMs = appJobbyConfig.Server.PollingIntervalMs,

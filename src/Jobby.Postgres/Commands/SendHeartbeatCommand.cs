@@ -5,12 +5,12 @@ namespace Jobby.Postgres.Commands;
 
 internal class SendHeartbeatCommand
 {
-    private readonly NpgsqlDataSource _dataSource;
+    private readonly IJobbyPostgresqlDataSourceProvider _dataSourceProvider;
     private readonly string _commandText;
 
-    public SendHeartbeatCommand(NpgsqlDataSource dataSource, PostgresqlStorageSettings settings)
+    public SendHeartbeatCommand(IJobbyPostgresqlDataSourceProvider dataSourceProvider, PostgresqlStorageSettings settings)
     {
-        _dataSource = dataSource;
+        _dataSourceProvider = dataSourceProvider;
         _commandText = $@"
             INSERT INTO {DbName.Servers(settings)}
                 (id, heartbeat_ts)
@@ -23,7 +23,7 @@ internal class SendHeartbeatCommand
 
     public async Task ExecuteAsync(string serverId)
     {
-        await using var conn = await _dataSource.OpenConnectionAsync();
+        await using var conn = await _dataSourceProvider.GetDataSource().OpenConnectionAsync();
         await using var cmd = new NpgsqlCommand(_commandText, conn)
         {
             Parameters =

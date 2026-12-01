@@ -8,6 +8,7 @@ namespace Jobby.IntegrationTests.Postgres.Helpers;
 internal static class DbHelper
 {
     public static readonly NpgsqlDataSource DataSource = new NpgsqlDataSourceBuilder("Host=localhost;Username=jobby;Password=jobby;Database=jobby_tests_db;GSS Encryption Mode=Disable").Build();
+    public static readonly IJobbyPostgresqlDataSourceProvider StaticProvider = new StaticJobbyPostgresqlDataSourceProvider(DataSource);
     private static readonly DbContextOptions Options = new DbContextOptionsBuilder().UseNpgsql(DataSource).Options;
 
     public static JobbyTestingDbContext CreateContext()
@@ -34,12 +35,12 @@ internal static class DbHelper
 
     public static PostgresqlJobbyStorage CreateJobbyStorage()
     {
-        return new PostgresqlJobbyStorage(DataSource, new PostgresqlStorageSettings());
+        return new PostgresqlJobbyStorage(StaticProvider, new PostgresqlStorageSettings());
     }
 
     public static PostgresqlPermanentLocksStorage CreatePermanentLockedGroupsStorage()
     {
-        return new PostgresqlPermanentLocksStorage(DataSource, new PostgresqlStorageSettings());
+        return new PostgresqlPermanentLocksStorage(StaticProvider, new PostgresqlStorageSettings());
     }
 
     public static PostgresqlJobbyDashboardReadStorage CreateDashboardReadStorage()
@@ -50,8 +51,8 @@ internal static class DbHelper
     public static PostgresqlJobbyDashboardReadStorage CreateDashboardReadStorage(string tablesPrefix)
     {
         var settings = new PostgresqlStorageSettings { TablesPrefix = tablesPrefix };
-        return new PostgresqlJobbyDashboardReadStorage(DataSource, settings,
-            new QueueStatusCountsCache(DataSource, settings, TimeSpan.Zero));
+        return new PostgresqlJobbyDashboardReadStorage(StaticProvider, settings,
+            new QueueStatusCountsCache(StaticProvider, settings, TimeSpan.Zero));
     }
 
     public static PostgresqlJobbyDashboardCommandStorage CreateDashboardCommandStorage()
@@ -64,8 +65,8 @@ internal static class DbHelper
         CreateDashboardStorages(TimeSpan countsCacheDuration, TimeProvider? timeProvider = null)
     {
         var settings = new PostgresqlStorageSettings();
-        var countsCache = new QueueStatusCountsCache(DataSource, settings, countsCacheDuration, timeProvider);
-        return (new PostgresqlJobbyDashboardReadStorage(DataSource, settings, countsCache),
-            new PostgresqlJobbyDashboardCommandStorage(DataSource, settings, countsCache));
+        var countsCache = new QueueStatusCountsCache(StaticProvider, settings, countsCacheDuration, timeProvider);
+        return (new PostgresqlJobbyDashboardReadStorage(StaticProvider, settings, countsCache),
+            new PostgresqlJobbyDashboardCommandStorage(StaticProvider, settings, countsCache));
     }
 }

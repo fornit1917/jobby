@@ -1,6 +1,6 @@
 ---
 name: regression-testing
-description: Manual regression testing of the Jobby library through its ASP.NET Core demo app. Runs the full scenario suite (jobs, queues, groups, sequences, recurrent jobs, retry, heartbeat, fault tolerance, metrics, tracing, freezing). Use when the user asks to run regression testing / регрессионное тестирование of Jobby.
+description: Manual regression testing of the Jobby library through its ASP.NET Core demo app. Runs the full scenario suite (jobs, queues, groups, sequences, recurrent jobs, retry, heartbeat, fault tolerance, metrics, tracing, freezing, data source provider). Use when the user asks to run regression testing / регрессионное тестирование of Jobby.
 ---
 
 # Jobby Regression Testing
@@ -767,6 +767,27 @@ Default config otherwise (polling 500 ms, retry 3×[1,2] s, queues `default` + `
 6. `POST /jobs/cancel-recurrent`: the `EmptyRecurrentJob` row disappears / executions stop.
 **Expected:** both non-cron schedule types execute on their interval, are stored as
    separate rows, and each is cancelled by its own endpoint without touching the other.
+
+### S27. Data source taken from IJobbyPostgresqlDataSourceProvider
+The sample's `Jobby:UseDataSourceProvider` appsettings flag (default `false`) selects how
+Postgres storage gets its data source: `false` — a concrete `NpgsqlDataSource` (the default
+path used by every other scenario), `true` — the sample's `SampleDataSourceProvider`
+(`Db/SampleDataSourceProvider.cs`), which Jobby consults before every query. The provider
+class is part of the sample, so the flag itself is a CONFIG-ONLY edit (restart, no rebuild).
+
+1. Edit the copy's `appsettings.json`: `"Jobby": { "UseDataSourceProvider": true }`.
+2. Restart instance 1 (kill the port's PID first, config-only restart — NO rebuild). Verify
+   the fresh log has `Now listening on` (§2.1) and NO datasource errors at startup — the
+   app runs migrations and schedules the recurrent job through the provider path.
+3. `POST /jobs/enqueue-job` `{"Value":"s27","DelayMs":1500}`. Check the response contains a
+   jobId (never discard the enqueue response, §2.1).
+4. Poll the DB until the `DemoJob` row appears (status 1 or 2), then poll the log for
+   `Executing demo job, value is s27`; after `DelayMs` elapses, poll until the row is
+   deleted (`DeleteCompleted=true`).
+5. Restore `"UseDataSourceProvider": false` and restart instance 1 (config-only).
+**Expected:** with the provider path the full cycle works — enqueue, execution, completion —
+   identically to the default path; migrations and the startup recurrent job also go through
+   the provider.
 
 ## 7. Report
 
