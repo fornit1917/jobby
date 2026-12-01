@@ -3,6 +3,7 @@ using Jobby.Core.Interfaces;
 using Jobby.Core.Services;
 using Jobby.Postgres;
 using Jobby.Postgres.ConfigurationExtensions;
+using Moq;
 using Npgsql;
 
 namespace Jobby.Tests.Postgres.ConfigurationExtensions;
@@ -58,6 +59,24 @@ public class JobbyPostgresqlConfigurationExtensionsTests
 
         // storage is built eagerly inside UsePostgresql
         Assert.Throws<InvalidBuilderConfigException>(() => builder.UsePostgresql(cfg => { }));
+    }
+
+    [Fact]
+    public void UsePostgresql_WithDataSourceProvider_RegistersStorageLocksStorageAndMigrator()
+    {
+        var dataSourceProvider = new Mock<IJobbyPostgresqlDataSourceProvider>().Object;
+        var builder = new JobbyBuilder();
+
+        builder.UsePostgresql(dataSourceProvider);
+
+        var migrator = builder.CreateStorageMigrator();
+        Assert.IsType<PostgresqlJobbyStorageMigrator>(migrator);
+
+        var client = builder.CreateJobbyClient();
+        Assert.NotNull(client);
+
+        builder.UseExecutionScopeFactory(new EmptyJobbyExecutionScopeFactory());
+        Assert.NotNull(builder.CreateJobbyServer());
     }
 
     private sealed class EmptyJobbyExecutionScope : IJobExecutionScope

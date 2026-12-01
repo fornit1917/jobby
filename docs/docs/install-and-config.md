@@ -129,6 +129,24 @@ Most applications only need to adjust a few things.
 
 Use a standard ASP.NET Core connection string such as `ConnectionStrings:Jobby`, then create one shared `NpgsqlDataSource`.
 
+### Replacing the Data Source at Runtime (Rarely Needed)
+
+By default, pass a concrete `NpgsqlDataSource` — this fits almost every application:
+
+```csharp
+config.UsePostgresql(sp.GetRequiredService<NpgsqlDataSource>());
+```
+
+If you really need to replace the data source while the service is running, implement `IJobbyPostgresqlDataSourceProvider` and pass it instead:
+
+```csharp
+config.UsePostgresql(myDataSourceProvider);
+// or
+config.UsePostgresql(pg => pg.UseDataSourceProvider(myDataSourceProvider));
+```
+
+Jobby asks the provider for a data source before every query, so it may return a different data source over time. Use this only when you understand what you are doing: the implementation must be thread-safe and cheap to call (return a cached instance, never create a new connection pool per call), in-flight operations keep the connection they already opened, and the storage migrator runs against whichever data source the provider returns at startup. The dashboard storage has the same option via `AddJobbyPostgresDashboardStorage(IJobbyPostgresqlDataSourceProvider, ...)`.
+
 ### PostgreSQL Schema and Table Prefix
 
 If Jobby shares a database with other data, you can isolate its objects with a custom schema or table prefix:

@@ -6,13 +6,13 @@ namespace Jobby.Postgres.Commands;
 
 internal class TakeBatchToProcessingCommand
 {
-    private readonly NpgsqlDataSource _dataSource;
+    private readonly IJobbyPostgresqlDataSourceProvider _dataSourceProvider;
     private readonly string _commandText;
     private readonly string _commandForDisabledSerializableGroups;
 
-    public TakeBatchToProcessingCommand(NpgsqlDataSource dataSource, PostgresqlStorageSettings settings)
+    public TakeBatchToProcessingCommand(IJobbyPostgresqlDataSourceProvider dataSourceProvider, PostgresqlStorageSettings settings)
     {
-        _dataSource = dataSource;
+        _dataSourceProvider = dataSourceProvider;
 
         _commandText = $@"SELECT * FROM {DbName.TakeToProcessing(settings)}($1, $2, $3)";
 
@@ -24,6 +24,7 @@ internal class TakeBatchToProcessingCommand
                         queue_name = $1
                         AND status = {(int)JobStatus.Scheduled}
                         AND scheduled_start_at <= now()
+                        AND serializable_group_id IS NULL                        
 	                ORDER BY scheduled_start_at
 	                LIMIT $2
 	                FOR UPDATE SKIP LOCKED
@@ -36,9 +37,9 @@ internal class TakeBatchToProcessingCommand
 	                    started_count = started_count + 1,
                         server_id = $3
                     WHERE id IN (SELECT id FROM ready_jobs)
-                    RETURNING id, job_name, job_param, started_count, schedule, next_job_id, scheduled_start_at, server_id, scheduler_type
+                    RETURNING id, job_name, job_param, started_count, schedule, next_job_id, scheduled_start_at, server_id, scheduler_type, traceparent, tracing_mode
                 )
-            SELECT id, job_name, job_param, started_count, schedule, next_job_id, scheduled_start_at, server_id, scheduler_type
+            SELECT id, job_name, job_param, started_count, schedule, next_job_id, scheduled_start_at, server_id, scheduler_type, traceparent, tracing_mode
             FROM updated
         ";
     }
@@ -48,7 +49,7 @@ internal class TakeBatchToProcessingCommand
         result.Clear();
 
         var commandText = request.DisableSerializableGroups ? _commandForDisabledSerializableGroups : _commandText;
-        await using var conn = await _dataSource.OpenConnectionAsync();
+        await using var conn = await _dataSourceProvider.GetDataSource().OpenConnectionAsync();
 
         await using var cmd = new NpgsqlCommand(commandText, conn);
         cmd.Parameters.Add(new() { Value = request.QueueName });  // 1

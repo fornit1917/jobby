@@ -6,13 +6,13 @@ namespace Jobby.Postgres.Commands;
 
 internal class BulkDeleteProcessingJobsCommand
 {
-    private readonly NpgsqlDataSource _dataSource;
+    private readonly IJobbyPostgresqlDataSourceProvider _dataSourceProvider;
     private readonly string _deleteCommandText;
     private readonly string _deleteAndUnlockNextCommandText;
 
-    public BulkDeleteProcessingJobsCommand(NpgsqlDataSource dataSource, PostgresqlStorageSettings settings)
+    public BulkDeleteProcessingJobsCommand(IJobbyPostgresqlDataSourceProvider dataSourceProvider, PostgresqlStorageSettings settings)
     {
-        _dataSource = dataSource;
+        _dataSourceProvider = dataSourceProvider;
 
         _deleteCommandText = @$"
             DELETE FROM {DbName.Jobs(settings)}
@@ -43,7 +43,7 @@ internal class BulkDeleteProcessingJobsCommand
 
     public async Task ExecuteAsync(CompleteJobsBatch jobs)
     {
-        await using var conn = await _dataSource.OpenConnectionAsync();
+        await using var conn = await _dataSourceProvider.GetDataSource().OpenConnectionAsync();
 
         if (jobs.NextJobIds is { Count : > 0})
         {

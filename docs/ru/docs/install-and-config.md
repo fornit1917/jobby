@@ -129,6 +129,24 @@ jobbyServer.StartBackgroundService();
 
 Используйте стандартную строку подключения ASP.NET Core, например `ConnectionStrings:Jobby`, и создавайте один общий `NpgsqlDataSource`.
 
+### Подмена Data Source во время работы (редко нужно)
+
+По умолчанию передавайте конкретный `NpgsqlDataSource` — этого достаточно почти для любого приложения:
+
+```csharp
+config.UsePostgresql(sp.GetRequiredService<NpgsqlDataSource>());
+```
+
+Если вам действительно нужно подменять data source во время работы сервиса, реализуйте `IJobbyPostgresqlDataSourceProvider` и передайте его вместо data source:
+
+```csharp
+config.UsePostgresql(myDataSourceProvider);
+// или
+config.UsePostgresql(pg => pg.UseDataSourceProvider(myDataSourceProvider));
+```
+
+Jobby запрашивает у провайдера data source перед каждым запросом, поэтому тот может возвращать разные data source со временем. Используйте этот вариант, только если вы хорошо понимаете, что делаете: реализация должна быть потокобезопасной и дешёвой по времени вызова (возвращать закэшированный экземпляр, но никогда не создавать новый пул соединений на вызов); операции, уже начатые до подмены, продолжают использовать открытое соединение; мигратор схемы выполняется против того data source, который провайдер вернёт на момент старта. У хранилища дашборда есть такая же возможность через `AddJobbyPostgresDashboardStorage(IJobbyPostgresqlDataSourceProvider, ...)`.
+
 ### PostgreSQL: схема и префикс таблиц
 
 Если Jobby использует общую базу данных вместе с другими данными, можно изолировать его объекты через отдельную схему или префикс таблиц:

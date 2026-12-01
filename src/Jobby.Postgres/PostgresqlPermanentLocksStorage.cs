@@ -7,15 +7,15 @@ namespace Jobby.Postgres;
 
 internal class PostgresqlPermanentLocksStorage : IPermanentLocksStorage
 {
-    private readonly NpgsqlDataSource _dataSource;
+    private readonly IJobbyPostgresqlDataSourceProvider _dataSourceProvider;
 
     private readonly string _globalLockCommand;
     private readonly string _freezeCommand;
     private readonly string _unlockCommand;
 
-    public PostgresqlPermanentLocksStorage(NpgsqlDataSource dataSource, PostgresqlStorageSettings settings)
+    public PostgresqlPermanentLocksStorage(IJobbyPostgresqlDataSourceProvider dataSourceProvider, PostgresqlStorageSettings settings)
     {
-        _dataSource = dataSource;
+        _dataSourceProvider = dataSourceProvider;
 
         _globalLockCommand = "SELECT pg_advisory_xact_lock(hashtext('jobby_permanent_locks'))";
 
@@ -37,19 +37,8 @@ internal class PostgresqlPermanentLocksStorage : IPermanentLocksStorage
                             SELECT 1 FROM {DbName.Jobs(settings)} as locker
                             WHERE
                                 locker.serializable_group_id = queue_top.serializable_group_id
-                                AND locker.is_group_locker = true
                                 AND locker.id != queue_top.id
-                                AND (
-                                    locker.status = {(int)JobStatus.Failed}
-                                    OR (
-                                        locker.status = {(int)JobStatus.Processing}
-                                        AND locker.can_be_restarted = false
-                                        AND NOT EXISTS (
-                                            SELECT 1 FROM {DbName.Servers(settings)} as s
-                                            WHERE s.id = locker.server_id
-                                        )
-                                    )
-                                )
+                                AND ({GroupLockSql.StuckLocker("locker", settings)})
                         )
                         AND NOT EXISTS (
                             SELECT 1 FROM {DbName.UnlockingGroups(settings)} as u
@@ -123,7 +112,7 @@ internal class PostgresqlPermanentLocksStorage : IPermanentLocksStorage
     {
         frozenJobs.Clear();
         
-        await using var conn = await _dataSource.OpenConnectionAsync();
+        await using var conn = await _dataSourceProvider.GetDataSource().OpenConnectionAsync();
 
         await using var tx = await conn.BeginTransactionAsync();
         
@@ -163,7 +152,7 @@ internal class PostgresqlPermanentLocksStorage : IPermanentLocksStorage
 
     public async Task<GroupUnlockingStatusModel?> UnfreezeBatchAndUnlockIfAllUnfrozen()
     {
-        await using var conn = await _dataSource.OpenConnectionAsync();
+        await using var conn = await _dataSourceProvider.GetDataSource().OpenConnectionAsync();
         
         await using var tx = await conn.BeginTransactionAsync();
         
