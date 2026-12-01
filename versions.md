@@ -1,6 +1,6 @@
 # Versions
 
-## v1.1.0 (unreleased)
+## v1.1.0 (2026-12-02)
 
 - Web dashboard for watching and managing background jobs
 - Tracing context capture for enqueued jobs (opt-in): a job can capture the tracing context of the `Activity` current at creation time and reuse it at execution. The behaviour is selected with the new `JobbyTracingMode` enum, set globally via `UseTracing(new JobbyTracingSettings { TracingMode = ... })` or per job via `JobOpts.TracingMode`:
