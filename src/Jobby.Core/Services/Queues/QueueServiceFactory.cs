@@ -8,8 +8,6 @@ internal class QueueServiceFactory : IQueueServiceFactory
     
     public IQueueService<T> Create<T>(IQueueItemsReader<T> queueItemsReader, QueueServiceConfig config, string serverId)
     {
-        return config.Queues.Count > 1 
-            ? new MultiQueueService<T>(queueItemsReader, TimerService.Instance, config, serverId)
-            : new SingleQueueService<T>(queueItemsReader, config, serverId);
+        return new MultiQueueService<T>(queueItemsReader, TimerService.Instance, config, serverId);
     }
 }

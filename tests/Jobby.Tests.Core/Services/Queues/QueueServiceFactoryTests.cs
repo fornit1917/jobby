@@ -20,7 +20,7 @@ public class QueueServiceFactoryTests
     }
 
     [Fact]
-    public void OneQueue_CreatesSingleQueueService()
+    public void OneQueue_CreatesMultiQueueService()
     {
         var config = new QueueServiceConfig
         {
@@ -33,10 +33,10 @@ public class QueueServiceFactoryTests
             ]
         };
         var factory = new QueueServiceFactory();
-        
+
         var service = factory.Create(_queueItemsReaderMock.Object, config, ServerId);
-        
-        Assert.True(service is SingleQueueService<JobExecutionModel>);
+
+        Assert.True(service is MultiQueueService<JobExecutionModel>);
     }
 
     [Fact]

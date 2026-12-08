@@ -633,6 +633,152 @@ public class MultiQueueServiceTests
         Assert.Equal(1900, interval2);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task TakeBatchToProcessing_SingleQueue_TakesJobsBySpecifiedQueueConfig(bool disableSerializableGroups)
+    {
+        var config = new QueueServiceConfig
+        {
+            WaitingIntervalStartMs = 50,
+            WaitingIntervalFactor = 2,
+            WaitingIntervalMaxMs = 1000,
+            Queues =
+            [
+                new()
+                {
+                    QueueName = "q1",
+                    MaxBatchSize = 3,
+                    DisableSerializableGroups = disableSerializableGroups
+                }
+            ]
+        };
+        var queueService = CreateQueueService(config);
+
+        await queueService.ReadBatch(5, new List<JobExecutionModel>());
+
+        var expectedRequest = new GetJobsRequest
+        {
+            QueueName = "q1",
+            BatchSize = 3,
+            ServerId = ServerId,
+            DisableSerializableGroups = disableSerializableGroups
+        };
+        _storageMock.VerifyTakeToProcessing(expectedRequest);
+    }
+
+    [Fact]
+    public async Task TakeBatchToProcessing_SingleQueue_FullBatchReads_KeepReadingSameQueue()
+    {
+        var config = GetSingleQueueConfig();
+        var request = new GetJobsRequest
+        {
+            QueueName = "q1",
+            BatchSize = 5,
+            ServerId = ServerId
+        };
+        var jobs = new List<JobExecutionModel> { new(), new(), new(), new(), new() };
+        _storageMock.SetupTakeToProcessing(request, jobs);
+
+        var queueService = CreateQueueService(config);
+
+        await queueService.ReadBatch(5, new List<JobExecutionModel>());
+        await queueService.ReadBatch(5, new List<JobExecutionModel>());
+
+        _storageMock.VerifyTakeToProcessing(request, Times.Exactly(2));
+    }
+
+    [Fact]
+    public async Task GetWaitingIntervalMs_SingleQueueNotEmpty_ReturnsZero()
+    {
+        var config = GetSingleQueueConfig();
+        var request = new GetJobsRequest
+        {
+            QueueName = "q1",
+            BatchSize = 5,
+            ServerId = ServerId
+        };
+        _storageMock.SetupTakeToProcessing(request, [new()]);
+
+        var queueService = CreateQueueService(config);
+
+        await queueService.ReadBatch(5, new List<JobExecutionModel>());
+        var intervalMs = queueService.GetWaitingIntervalMs();
+
+        Assert.Equal(0, intervalMs);
+    }
+
+    [Fact]
+    public async Task GetWaitingIntervalMs_SingleQueueEmpty_ReturnsWaitingIntervalStart()
+    {
+        var config = GetSingleQueueConfig();
+        var request = new GetJobsRequest
+        {
+            QueueName = "q1",
+            BatchSize = 5,
+            ServerId = ServerId
+        };
+        _storageMock.SetupTakeToProcessing(request, []);
+        _timerMock.Setup(x => x.GetCurrentTicks()).Returns(1);
+        _timerMock.Setup(x => x.GetElapsedTime(It.IsAny<long>())).Returns(TimeSpan.Zero);
+
+        var queueService = CreateQueueService(config);
+
+        await queueService.ReadBatch(5, new List<JobExecutionModel>());
+        var intervalMs = queueService.GetWaitingIntervalMs();
+
+        Assert.Equal(config.WaitingIntervalStartMs, intervalMs);
+    }
+
+    [Fact]
+    public async Task GetWaitingIntervalMs_SingleQueueEmpty_GrowsByFactorUpToMax()
+    {
+        // Pins current behaviour: while the single queue stays empty, every
+        // GetWaitingIntervalMs call returns the remaining delay and advances
+        // the geometric progression (factor 2) capped at WaitingIntervalMaxMs
+        var config = GetSingleQueueConfig();
+        var request = new GetJobsRequest
+        {
+            QueueName = "q1",
+            BatchSize = 5,
+            ServerId = ServerId
+        };
+        _storageMock.SetupTakeToProcessing(request, []);
+        _timerMock.Setup(x => x.GetCurrentTicks()).Returns(1);
+        _timerMock.Setup(x => x.GetElapsedTime(It.IsAny<long>())).Returns(TimeSpan.Zero);
+
+        var queueService = CreateQueueService(config);
+
+        await queueService.ReadBatch(5, new List<JobExecutionModel>());
+
+        Assert.Equal(50, queueService.GetWaitingIntervalMs());
+        Assert.Equal(100, queueService.GetWaitingIntervalMs());
+        Assert.Equal(200, queueService.GetWaitingIntervalMs());
+        Assert.Equal(400, queueService.GetWaitingIntervalMs());
+        Assert.Equal(800, queueService.GetWaitingIntervalMs());
+        Assert.Equal(1000, queueService.GetWaitingIntervalMs());
+        Assert.Equal(1000, queueService.GetWaitingIntervalMs());
+    }
+
+    private QueueServiceConfig GetSingleQueueConfig()
+    {
+        return new QueueServiceConfig
+        {
+            WaitingIntervalStartMs = 50,
+            WaitingIntervalFactor = 2,
+            WaitingIntervalMaxMs = 1000,
+            Queues =
+            [
+                new()
+                {
+                    QueueName = "q1",
+                    MaxBatchSize = 5,
+                    DisableSerializableGroups = false
+                }
+            ]
+        };
+    }
+
     private QueueServiceConfig GetConfig(int firstMaxBatchSize = 5, int secondMaxBatchSize = 5)
     {
         return new QueueServiceConfig
