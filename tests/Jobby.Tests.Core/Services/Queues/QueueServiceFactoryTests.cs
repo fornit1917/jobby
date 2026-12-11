@@ -29,6 +29,7 @@ public class QueueServiceFactoryTests
                 new()
                 {
                     QueueName = "q1",
+                    MaxBatchSize = 1,
                 }
             ]
         };
@@ -49,10 +50,12 @@ public class QueueServiceFactoryTests
                 new()
                 {
                     QueueName = "q1",
+                    MaxBatchSize = 1,
                 },
                 new()
                 {
                     QueueName = "q2",
+                    MaxBatchSize = 1,
                 }
             ]
         };

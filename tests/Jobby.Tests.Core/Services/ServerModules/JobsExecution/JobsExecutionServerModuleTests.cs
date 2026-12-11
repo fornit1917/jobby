@@ -26,11 +26,11 @@ public class JobsExecutionServerModuleTests
         
         _queueServiceMock = new Mock<IQueueService<JobExecutionModel>>();
         _queueServiceMock
-            .Setup(x => x.GetWaitingIntervalMs())
-            .Returns(0);
+            .Setup(x => x.WaitForNextReadAsync(It.IsAny<CancellationToken>()))
+            .Returns(Task.CompletedTask);
         _queueServiceFactoryMock = new Mock<IQueueServiceFactory>();
         _queueServiceFactoryMock
-            .Setup(x => x.Create(It.IsAny<IQueueItemsReader<JobExecutionModel>>(), It.IsAny<QueueServiceConfig>(), ServerId))
+            .Setup(x => x.Create(It.IsAny<IQueueItemsReader<JobExecutionModel>>(), It.IsAny<QueueServiceConfig>(), ServerId, It.IsAny<ILogger>()))
             .Returns(_queueServiceMock.Object);
 
         _timerServiceMock = new Mock<ITimerService>();
@@ -65,13 +65,19 @@ public class JobsExecutionServerModuleTests
         };
 
         QueueServiceConfig? usedQueueServiceConfig = null;
+        ILogger? passedLogger = null;
         _queueServiceFactoryMock
-            .Setup(x => x.Create(It.IsAny<IQueueItemsReader<JobExecutionModel>>(), It.IsAny<QueueServiceConfig>(), ServerId))
-            .Callback<IQueueItemsReader<JobExecutionModel>, QueueServiceConfig, string>((_, c, _)  => usedQueueServiceConfig = c)
+            .Setup(x => x.Create(It.IsAny<IQueueItemsReader<JobExecutionModel>>(), It.IsAny<QueueServiceConfig>(), ServerId, It.IsAny<ILogger>()))
+            .Callback<IQueueItemsReader<JobExecutionModel>, QueueServiceConfig, string, ILogger>((_, c, _, l) =>
+            {
+                usedQueueServiceConfig = c;
+                passedLogger = l;
+            })
             .Returns(_queueServiceMock.Object);
         CreateJobsExecutionServerModule(settings);
-        
+
         Assert.NotNull(usedQueueServiceConfig);
+        Assert.Same(_loggerMock.Object, passedLogger);
         Assert.Equal(settings.PollingIntervalMs, usedQueueServiceConfig.WaitingIntervalMaxMs);
         Assert.Equal(settings.PollingIntervalStartMs, usedQueueServiceConfig.WaitingIntervalStartMs);
         Assert.Equal(settings.PollingIntervalFactor, usedQueueServiceConfig.WaitingIntervalFactor);
@@ -195,6 +201,132 @@ public class JobsExecutionServerModuleTests
         jobsExecutionServerModule.SendStopSignal();
         
         Assert.True(calledTwoTimes);
+    }
+
+    [Fact]
+    public void OnJobCompleted_CalledWithJobQueue_WhenJobExecuted()
+    {
+        var settings = new JobbyServerSettings
+        {
+            MaxDegreeOfParallelism = 1,
+            TakeToProcessingBatchSize = 1,
+        };
+        var jobsExecutionServerModule = CreateJobsExecutionServerModule(settings);
+        var job = new JobExecutionModel { QueueName = "heavy" };
+        var firstCall = true;
+        _queueServiceMock
+            .Setup(x => x.ReadBatch(settings.TakeToProcessingBatchSize, It.IsAny<List<JobExecutionModel>>()))
+            .Callback<int, List<JobExecutionModel>>((_, jobs) =>
+            {
+                jobs.Clear();
+                if (firstCall)
+                {
+                    jobs.Add(job);
+                    firstCall = false;
+                }
+            });
+
+        _executionServiceMock
+            .Setup(x => x.ExecuteJob(job, It.IsAny<CancellationToken>()))
+            .Returns(Task.CompletedTask);
+
+        _postProcessingServiceMock.SetupGet(x => x.IsRetryQueueEmpty).Returns(true);
+
+        var onJobCompletedInvoked = false;
+        _queueServiceMock
+            .Setup(x => x.OnJobCompleted("heavy"))
+            .Callback(() => onJobCompletedInvoked = true);
+
+        jobsExecutionServerModule.Start();
+        try
+        {
+            var invoked = SpinWait.SpinUntil(() => onJobCompletedInvoked, TimeSpan.FromSeconds(10));
+
+            Assert.True(invoked, "OnJobCompleted was not called after job execution");
+            _queueServiceMock.Verify(x => x.OnJobCompleted("heavy"), Times.Once);
+        }
+        finally
+        {
+            jobsExecutionServerModule.SendStopSignal();
+        }
+    }
+
+    [Fact]
+    public async Task OnJobCompleted_NotCalled_WhenNoJobsRead()
+    {
+        var settings = new JobbyServerSettings
+        {
+            MaxDegreeOfParallelism = 1,
+            TakeToProcessingBatchSize = 1,
+        };
+        var jobsExecutionServerModule = CreateJobsExecutionServerModule(settings);
+        var readBatchCalled = false;
+        _queueServiceMock
+            .Setup(x => x.ReadBatch(settings.TakeToProcessingBatchSize, It.IsAny<List<JobExecutionModel>>()))
+            .Callback<int, List<JobExecutionModel>>((_, jobs) =>
+            {
+                jobs.Clear();
+                readBatchCalled = true;
+            });
+
+        _postProcessingServiceMock.SetupGet(x => x.IsRetryQueueEmpty).Returns(true);
+
+        jobsExecutionServerModule.Start();
+        try
+        {
+            SpinWait.SpinUntil(() => readBatchCalled, TimeSpan.FromSeconds(10));
+            // give the loop time to run a few more iterations with empty batches
+            await Task.Delay(200, TestContext.Current.CancellationToken);
+        }
+        finally
+        {
+            jobsExecutionServerModule.SendStopSignal();
+        }
+
+        Assert.True(readBatchCalled, "ReadBatch was not called");
+        _queueServiceMock.Verify(x => x.OnJobCompleted(It.IsAny<string>()), Times.Never);
+    }
+
+    [Fact]
+    public void OnJobCompleted_NotCalled_WhenReadBatchThrows()
+    {
+        var settings = new JobbyServerSettings
+        {
+            MaxDegreeOfParallelism = 1,
+            TakeToProcessingBatchSize = 1,
+            DbErrorPauseMs = 1,
+        };
+        var jobsExecutionServerModule = CreateJobsExecutionServerModule(settings);
+        var firstCall = true;
+        var calledTwoTimes = false;
+        _queueServiceMock
+            .Setup(x => x.ReadBatch(settings.TakeToProcessingBatchSize, It.IsAny<List<JobExecutionModel>>()))
+            .Callback<int, List<JobExecutionModel>>((_, jobs) =>
+            {
+                jobs.Clear();
+                if (firstCall)
+                {
+                    firstCall = false;
+                    throw new Exception("test error");
+                }
+
+                calledTwoTimes = true;
+            });
+
+        _postProcessingServiceMock.SetupGet(x => x.IsRetryQueueEmpty).Returns(true);
+
+        jobsExecutionServerModule.Start();
+        try
+        {
+            var called = SpinWait.SpinUntil(() => calledTwoTimes, TimeSpan.FromSeconds(10));
+            Assert.True(called, "ReadBatch was not retried after error");
+        }
+        finally
+        {
+            jobsExecutionServerModule.SendStopSignal();
+        }
+
+        _queueServiceMock.Verify(x => x.OnJobCompleted(It.IsAny<string>()), Times.Never);
     }
 
     private JobsExecutionServerModule CreateJobsExecutionServerModule(JobbyServerSettings settings)
