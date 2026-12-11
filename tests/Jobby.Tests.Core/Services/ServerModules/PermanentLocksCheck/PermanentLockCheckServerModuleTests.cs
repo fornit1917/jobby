@@ -25,7 +25,7 @@ public class PermanentLockCheckServerModuleTests
         _freezingQueueServiceMock = new Mock<IQueueService<JobWithGroupModel>>();
         _queueServiceFactoryMock = new Mock<IQueueServiceFactory>();
         _queueServiceFactoryMock
-            .Setup(x => x.Create(It.IsAny<IQueueItemsReader<JobWithGroupModel>>(), It.IsAny<QueueServiceConfig>(), ServerId))
+            .Setup(x => x.Create(It.IsAny<IQueueItemsReader<JobWithGroupModel>>(), It.IsAny<QueueServiceConfig>(), ServerId, It.IsAny<ILogger>()))
             .Returns(_freezingQueueServiceMock.Object);
         
         _timerMock = new Mock<ITimerService>();
@@ -62,8 +62,8 @@ public class PermanentLockCheckServerModuleTests
         QueueServiceConfig? usedQueueServiceConfig = null;
         _queueServiceFactoryMock
             .Setup(x => x.Create(It.IsAny<IQueueItemsReader<JobWithGroupModel>>(), It.IsAny<QueueServiceConfig>(),
-                ServerId))
-            .Callback<IQueueItemsReader<JobWithGroupModel>, QueueServiceConfig, string>((_, c, _) =>
+                ServerId, It.IsAny<ILogger>()))
+            .Callback<IQueueItemsReader<JobWithGroupModel>, QueueServiceConfig, string, ILogger>((_, c, _, _) =>
             {
                 usedQueueServiceConfig = c;
             });
@@ -81,25 +81,26 @@ public class PermanentLockCheckServerModuleTests
     }
 
     [Fact]
-    public async Task FreezesPermanentLockedAndWaitsBetweenAttempts()
+    public async Task FreezesPermanentLocked_WaitsForQueueReadinessBetweenAttempts()
     {
+        // the waiting between freeze attempts now lives inside the queue service
+        // (WaitForNextReadAsync), so the module just delegates to it every cycle
         var settings = new JobbyServerSettings
         {
             TakeToProcessingBatchSize = 10,
             PermanentLockedFreezingIntervalSeconds = 1,
         };
         var serverModule = CreatePermanentLocksCheckServerModule(settings);
-        
-        var expectedPause = 1000;
+
         _freezingQueueServiceMock
-            .Setup(x => x.GetWaitingIntervalMs())
-            .Returns(expectedPause);
+            .Setup(x => x.WaitForNextReadAsync(It.IsAny<CancellationToken>()))
+            .Returns(Task.CompletedTask);
 
         bool freezingCalled = false;
         _freezingQueueServiceMock
             .Setup(x => x.ReadBatch(10, It.IsAny<List<JobWithGroupModel>>()))
             .Callback<int, List<JobWithGroupModel>>((_, _) => freezingCalled = true);
-        
+
         serverModule.Start();
         for (int i = 0; i < 20; i++)
         {
@@ -108,9 +109,10 @@ public class PermanentLockCheckServerModuleTests
                 break;
         }
         serverModule.SendStopSignal();
-        
-        _timerMock.Verify(x => x.Delay(expectedPause, It.IsAny<CancellationToken>()), Times.AtLeastOnce);
+
         Assert.True(freezingCalled);
+        _freezingQueueServiceMock.Verify(x => x.WaitForNextReadAsync(It.IsAny<CancellationToken>()), Times.AtLeastOnce);
+        _freezingQueueServiceMock.Verify(x => x.ReadBatch(10, It.IsAny<List<JobWithGroupModel>>()), Times.AtLeastOnce);
     }
 
     [Fact]

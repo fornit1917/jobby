@@ -32,7 +32,7 @@ By default, all tasks are created in a queue named `default`, and each Jobby ser
 To use multiple queues, you need to specify all of them (including `default`) in the `JobbyServerSettings.Queues` parameter. Each queue in this list has the following available settings:
 
 - **QueueName** - The name of the queue. Required parameter.
-- **MaxDegreeOfParallelism** - The maximum degree of parallelism when executing tasks from this queue. Optional parameter, defaults to `JobbyServerSettings.MaxDegreeOfParallelism`. Can be overridden to a lower value.
+- **MaxDegreeOfParallelism** - The maximum degree of parallelism when executing tasks from this queue. Optional parameter, defaults to `JobbyServerSettings.MaxDegreeOfParallelism`. Can be overridden to a lower value. This is a hard cap: the server never runs more than this number of tasks from the queue simultaneously, even if the total server limit allows more. While the queue is at its limit, the server polls other queues and returns to this one as soon as one of its running tasks completes.
 - **DisableSerializableGroups** - When set to `true`, this flag disables (for optimization purposes) the sequential execution mechanism within groups for this queue (see [Sequential Execution](./sequential-execution) for details). Default value is `false`. **Important:** tasks with a populated `SerializableGroupId` are not taken for execution in such a queue — they stay in the `Scheduled` status indefinitely, so do not create grouped tasks in queues where the functionality is disabled.
 
 Example configuration:

@@ -1,5 +1,10 @@
 # Versions
 
+## v1.2.0 (unreleased)
+
+- Fixed per-queue `MaxDegreeOfParallelism` enforcement
+- Refactoring of Multi-Queues 
+
 ## v1.1.0 (2026-12-02)
 
 - Web dashboard for watching and managing background jobs
