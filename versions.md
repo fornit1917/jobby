@@ -1,5 +1,11 @@
 # Versions
 
+## v1.2.0 (unreleased)
+
+- Added `QueueName` to `JobExecutionContext` — the name of the queue the job was taken from
+- Added the `jobby.inst.jobs.created` metric: number of jobs created through `IJobbyClient` (with `job_name`, `queue_name` and `is_recurrent` tags). It is reported on the instance that creates the job and requires `UseMetrics()` to be called before `CreateJobbyClient()`
+- All `jobby.inst.jobs.*` metrics now also carry the `queue_name` tag — an additional label on existing series; update queries that rely on an exact label set
+
 ## v1.1.0 (2026-12-02)
 
 - Web dashboard for watching and managing background jobs

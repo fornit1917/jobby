@@ -18,7 +18,8 @@ public sealed class MetricsServiceTests : IDisposable
         IsLastAttempt = false,
         IsRecurrent = false,
         StartedCount = 1,
-        JobName = "JobName"
+        JobName = "JobName",
+        QueueName = "emails"
     };
 
     public MetricsServiceTests()
@@ -35,6 +36,20 @@ public sealed class MetricsServiceTests : IDisposable
     }
 
     [Fact]
+    public void AddCreated_IncrementsCreatedWithJobQueueAndRecurrentTags()
+    {
+        ListenLongMetric("jobby.inst.jobs.created");
+
+        MetricsService.Instance.AddCreated("JobName", "emails", true);
+
+        Assert.Equal(1, _longVal);
+        Assert.Single(_tags);
+        Assert.Contains(_tags[0], x => x.Key == "job_name" && x.Value as string == "JobName");
+        Assert.Contains(_tags[0], x => x.Key == "queue_name" && x.Value as string == "emails");
+        Assert.Contains(_tags[0], x => x.Key == "is_recurrent" && x.Value is true);
+    }
+
+    [Fact]
     public void AddStarted_IncrementsStarted()
     {
         ListenLongMetric("jobby.inst.jobs.started");
@@ -44,6 +59,7 @@ public sealed class MetricsServiceTests : IDisposable
         Assert.Equal(1, _longVal);
         Assert.Single(_tags);
         Assert.Contains(_tags[0], x => x.Key == "job_name" && x.Value as string == Ctx.JobName);
+        Assert.Contains(_tags[0], x => x.Key == "queue_name" && x.Value as string == Ctx.QueueName);
     }
 
     [Fact]
@@ -56,6 +72,7 @@ public sealed class MetricsServiceTests : IDisposable
         Assert.Equal(1, _longVal);
         Assert.Single(_tags);
         Assert.Contains(_tags[0], x => x.Key == "job_name" && x.Value as string == Ctx.JobName);
+        Assert.Contains(_tags[0], x => x.Key == "queue_name" && x.Value as string == Ctx.QueueName);
     }
 
     [Fact]
@@ -68,6 +85,7 @@ public sealed class MetricsServiceTests : IDisposable
         Assert.Equal(1, _longVal);
         Assert.Single(_tags);
         Assert.Contains(_tags[0], x => x.Key == "job_name" && x.Value as string == Ctx.JobName);
+        Assert.Contains(_tags[0], x => x.Key == "queue_name" && x.Value as string == Ctx.QueueName);
     }
 
     [Fact]
@@ -80,6 +98,7 @@ public sealed class MetricsServiceTests : IDisposable
         Assert.Equal(1, _longVal);
         Assert.Single(_tags);
         Assert.Contains(_tags[0], x => x.Key == "job_name" && x.Value as string == Ctx.JobName);
+        Assert.Contains(_tags[0], x => x.Key == "queue_name" && x.Value as string == Ctx.QueueName);
     }
 
     [Fact]
@@ -93,6 +112,7 @@ public sealed class MetricsServiceTests : IDisposable
         Assert.Equal(duration, _doubleVal);
         Assert.Single(_tags);
         Assert.Contains(_tags[0], x => x.Key == "job_name" && x.Value as string == Ctx.JobName);
+        Assert.Contains(_tags[0], x => x.Key == "queue_name" && x.Value as string == Ctx.QueueName);
     }
 
     private void ListenLongMetric(string metricName)

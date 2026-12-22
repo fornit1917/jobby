@@ -4,6 +4,7 @@ public class JobExecutionModel
 {
     public Guid Id { get; init; }
     public string JobName { get; init; } = string.Empty;
+    public string QueueName { get; set; } = QueueSettings.DefaultQueueName;
     public string? Schedule { get; init; }
     public string? SchedulerType { get; init; }
     public string? JobParam { get; init; }

@@ -1,4 +1,5 @@
 ﻿using Jobby.Core.Interfaces;
+using Jobby.Core.Interfaces.Observability;
 using Jobby.Core.Interfaces.Schedulers;
 using Jobby.Core.Models;
 
@@ -8,9 +9,11 @@ internal class JobbyClient : IJobbyClient
 {
     private readonly IJobsFactory _jobFactory;
     private readonly IJobbyStorage _storage;
+    private readonly IMetricsService? _metrics;
 
-    public JobbyClient(IJobsFactory jobFactory, IJobbyStorage jobsStorage)
+    public JobbyClient(IJobsFactory jobFactory, IJobbyStorage jobsStorage, IMetricsService? metrics = null)
     {
+        _metrics = metrics;
         _jobFactory = jobFactory;
         _storage = jobsStorage;
     }
@@ -50,37 +53,42 @@ internal class JobbyClient : IJobbyClient
     public void EnqueueBatch(IReadOnlyList<JobCreationModel> jobs)
     {
         _storage.BulkInsertJobs(jobs);
+        ReportCreated(jobs);
     }
 
     public Task EnqueueBatchAsync(IReadOnlyList<JobCreationModel> jobs)
     {
-        return _storage.BulkInsertJobsAsync(jobs);
+        return BulkInsertAndReportAsync(jobs);
     }
 
     public Guid EnqueueCommand<TCommand>(TCommand command, JobOpts opts = default)
         where TCommand : IJobCommand
     {
         var job = _jobFactory.Create(command, opts);
-        return _storage.InsertJob(job);
+        var id = _storage.InsertJob(job);
+        ReportCreated(job);
+        return id;
     }
 
     public Guid EnqueueCommand<TCommand>(TCommand command, DateTime startTime) where TCommand : IJobCommand
     {
         var job = _jobFactory.Create(command, startTime);
-        return _storage.InsertJob(job);
+        var id = _storage.InsertJob(job);
+        ReportCreated(job);
+        return id;
     }
 
     public Task<Guid> EnqueueCommandAsync<TCommand>(TCommand command, JobOpts opts = default)
         where TCommand : IJobCommand
     {
         var job = _jobFactory.Create(command, opts);
-        return _storage.InsertJobAsync(job);
+        return InsertAndReportAsync(job);
     }
 
     public Task<Guid> EnqueueCommandAsync<TCommand>(TCommand command, DateTime startTime) where TCommand : IJobCommand
     {
         var job = _jobFactory.Create(command, startTime);
-        return _storage.InsertJobAsync(job);
+        return InsertAndReportAsync(job);
     }
     
     public Task<Guid> ScheduleRecurrentAsync<TCommand>(TCommand command,
@@ -88,7 +96,7 @@ internal class JobbyClient : IJobbyClient
         RecurrentJobOpts opts = default) where TCommand : IJobCommand
     {
         var job = _jobFactory.CreateRecurrent(command, cron, opts);
-        return _storage.InsertJobAsync(job);
+        return InsertAndReportAsync(job);
     }
 
     public Task<Guid> ScheduleRecurrentAsync<TCommand, TSchedule>(TCommand command,
@@ -98,7 +106,7 @@ internal class JobbyClient : IJobbyClient
             where TSchedule : ISchedule
     {
         var job = _jobFactory.CreateRecurrent(command, schedule, opts);
-        return _storage.InsertJobAsync(job);
+        return InsertAndReportAsync(job);
     }
 
     public Guid ScheduleRecurrent<TCommand>(TCommand command,
@@ -106,7 +114,9 @@ internal class JobbyClient : IJobbyClient
         RecurrentJobOpts opts = default) where TCommand : IJobCommand
     {
         var job = _jobFactory.CreateRecurrent(command, cron, opts);
-        return _storage.InsertJob(job);
+        var id = _storage.InsertJob(job);
+        ReportCreated(job);
+        return id;
     }
     
     public Guid ScheduleRecurrent<TCommand, TSchedule>(TCommand command, 
@@ -116,6 +126,39 @@ internal class JobbyClient : IJobbyClient
             where TSchedule : ISchedule
     {
         var job = _jobFactory.CreateRecurrent(command, schedule, opts);
-        return _storage.InsertJob(job);
+        var id = _storage.InsertJob(job);
+        ReportCreated(job);
+        return id;
+    }
+
+    private async Task<Guid> InsertAndReportAsync(JobCreationModel job)
+    {
+        var id = await _storage.InsertJobAsync(job);
+        ReportCreated(job);
+        return id;
+    }
+
+    private async Task BulkInsertAndReportAsync(IReadOnlyList<JobCreationModel> jobs)
+    {
+        await _storage.BulkInsertJobsAsync(jobs);
+        ReportCreated(jobs);
+    }
+
+    private void ReportCreated(JobCreationModel job)
+    {
+        _metrics?.AddCreated(job.JobName, job.QueueName, job.Schedule != null);
+    }
+
+    private void ReportCreated(IReadOnlyList<JobCreationModel> jobs)
+    {
+        if (_metrics == null)
+        {
+            return;
+        }
+
+        foreach (var job in jobs)
+        {
+            ReportCreated(job);
+        }
     }
 }

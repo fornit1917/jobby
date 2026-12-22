@@ -56,6 +56,7 @@ internal class JobExecutionService : IJobExecutionService
                 IsRecurrent = job.IsRecurrent,
                 IsLastAttempt = !job.IsRecurrent && retryPolicy.IsLastAttempt(job),
                 JobName = job.JobName,
+                QueueName = job.QueueName,
                 StartedCount = job.StartedCount,
                 Traceparent = job.Traceparent,
                 TracingMode = job.TracingMode,

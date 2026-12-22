@@ -13,8 +13,12 @@ internal class TakeToProcessingJobsQueueReader : IQueueItemsReader<JobExecutionM
         _storage = storage;
     }
 
-    public Task ReadBatch(GetJobsRequest request, List<JobExecutionModel> result)
+    public async Task ReadBatch(GetJobsRequest request, List<JobExecutionModel> result)
     {
-        return _storage.TakeBatchToProcessingAsync(request, result);
+        await _storage.TakeBatchToProcessingAsync(request, result);
+        foreach (var job in result)
+        {
+            job.QueueName = request.QueueName;
+        }
     }
 }
