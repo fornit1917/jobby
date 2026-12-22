@@ -2,6 +2,7 @@
 using Jobby.Core.Models;
 using Jobby.Core.Services;
 using Jobby.TestsUtils.Jobs;
+using Jobby.Core.Interfaces.Observability;
 using Moq;
 
 namespace Jobby.Tests.Core.Services;
@@ -236,5 +237,99 @@ public class JobbyClientTests
         _client.CancelRecurrentByIds(ids);
         
         _storageMock.Verify(x => x.BulkDeleteRecurrent(ids), Times.Once);
+    }
+
+    private (JobbyClient Client, Mock<IMetricsService> Metrics) CreateClientWithMetrics()
+    {
+        var metrics = new Mock<IMetricsService>();
+        return (new JobbyClient(_factoryMock.Object, _storageMock.Object, metrics.Object), metrics);
+    }
+
+    [Fact]
+    public void EnqueueCommand_ReportsCreatedAfterInsert()
+    {
+        var (client, metrics) = CreateClientWithMetrics();
+        var command = new TestJobCommand();
+        var job = new JobCreationModel { Id = Guid.NewGuid(), JobName = "job", QueueName = "emails" };
+        _factoryMock.Setup(x => x.Create(command, default(JobOpts))).Returns(job);
+
+        client.EnqueueCommand(command);
+
+        metrics.Verify(x => x.AddCreated("job", "emails", false), Times.Once);
+        _storageMock.Verify(x => x.InsertJob(job), Times.Once);
+    }
+
+    [Fact]
+    public async Task EnqueueCommandAsync_ReportsCreatedAfterInsert()
+    {
+        var (client, metrics) = CreateClientWithMetrics();
+        var command = new TestJobCommand();
+        var job = new JobCreationModel { Id = Guid.NewGuid(), JobName = "job", QueueName = "emails" };
+        _factoryMock.Setup(x => x.Create(command, default(JobOpts))).Returns(job);
+        _storageMock.Setup(x => x.InsertJobAsync(job)).ReturnsAsync(job.Id);
+
+        await client.EnqueueCommandAsync(command);
+
+        metrics.Verify(x => x.AddCreated("job", "emails", false), Times.Once);
+    }
+
+    [Fact]
+    public void EnqueueCommand_InsertThrows_DoesNotReportCreated()
+    {
+        var (client, metrics) = CreateClientWithMetrics();
+        var command = new TestJobCommand();
+        var job = new JobCreationModel { Id = Guid.NewGuid(), JobName = "job" };
+        _factoryMock.Setup(x => x.Create(command, default(JobOpts))).Returns(job);
+        _storageMock.Setup(x => x.InsertJob(job)).Throws(new InvalidOperationException("db is down"));
+
+        Assert.Throws<InvalidOperationException>(() => client.EnqueueCommand(command));
+
+        metrics.Verify(x => x.AddCreated(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<bool>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task EnqueueBatchAsync_ReportsCreatedForEachJob()
+    {
+        var (client, metrics) = CreateClientWithMetrics();
+        var jobs = new List<JobCreationModel>
+        {
+            new() { JobName = "a", QueueName = "q1" },
+            new() { JobName = "b", QueueName = "q2" },
+        };
+
+        await client.EnqueueBatchAsync(jobs);
+
+        metrics.Verify(x => x.AddCreated("a", "q1", false), Times.Once);
+        metrics.Verify(x => x.AddCreated("b", "q2", false), Times.Once);
+    }
+
+    [Fact]
+    public void EnqueueBatch_ReportsCreatedForEachJob()
+    {
+        var (client, metrics) = CreateClientWithMetrics();
+        var jobs = new List<JobCreationModel>
+        {
+            new() { JobName = "a", QueueName = "q1" },
+            new() { JobName = "b", QueueName = "q2" },
+        };
+
+        client.EnqueueBatch(jobs);
+
+        metrics.Verify(x => x.AddCreated("a", "q1", false), Times.Once);
+        metrics.Verify(x => x.AddCreated("b", "q2", false), Times.Once);
+    }
+
+    [Fact]
+    public void ScheduleRecurrent_ReportsCreatedAsRecurrent()
+    {
+        var (client, metrics) = CreateClientWithMetrics();
+        var command = new TestJobCommand();
+        var cron = "*/3 * * * * *";
+        var job = new JobCreationModel { Id = Guid.NewGuid(), JobName = "job", QueueName = "default", Schedule = cron };
+        _factoryMock.Setup(x => x.CreateRecurrent(command, cron, default)).Returns(job);
+
+        client.ScheduleRecurrent(command, cron);
+
+        metrics.Verify(x => x.AddCreated("job", "default", true), Times.Once);
     }
 }

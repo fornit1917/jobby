@@ -4,11 +4,14 @@
 
 Jobby can collect several metrics about background job execution separately for each instance running the Jobby server:
 
+- **jobby.inst.jobs.created** - number of jobs created through `IJobbyClient` (enqueued, scheduled, batches and recurring jobs registration). Counted on the instance that creates the job, which may not be a Jobby server instance. Jobs created bypassing the client (dashboard, direct SQL) are not counted
 - **jobby.inst.jobs.started** - number of jobs started
 - **jobby.inst.jobs.completed** - number of successfully completed jobs
 - **jobby.inst.jobs.retried** - number of scheduled job retries after errors
 - **jobby.inst.jobs.failed** - number of jobs that failed after their last attempt plus the number of failed recurring job runs
 - **jobby.inst.jobs.duration** - histogram of job execution durations
+
+All metrics have the `job_name`, `queue_name` and `is_recurrent` tags. The queue name is also available to middlewares and handlers as `JobExecutionContext.QueueName`.
 
 To enable metrics collection, call the `UseMetrics` method during configuration:
 

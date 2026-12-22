@@ -4,6 +4,7 @@ namespace Jobby.Core.Interfaces.Observability;
 
 internal interface IMetricsService
 {
+    void AddCreated(string jobName, string queueName, bool isRecurrent);
     void AddStarted(JobExecutionContext ctx);
     void AddCompleted(JobExecutionContext ctx);
     void AddRetried(JobExecutionContext ctx);

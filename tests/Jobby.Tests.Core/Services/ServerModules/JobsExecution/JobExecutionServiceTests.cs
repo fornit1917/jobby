@@ -90,6 +90,27 @@ public class JobExecutionServiceTests
     }
 
     [Fact]
+    public async Task ExecuteJob_PassesQueueNameOfJobToContext()
+    {
+        var job = new JobExecutionModel
+        {
+            Id = Guid.NewGuid(),
+            JobName = JobName,
+            QueueName = "emails",
+            StartedCount = 1,
+            JobParam = "jobParam"
+        };
+        var cancelationToken = new CancellationTokenSource().Token;
+        SetupRetryPolicyMock(job, new RetryPolicy { MaxCount = 10, IntervalsSeconds = [10] });
+
+        await _executionService.ExecuteJob(job, cancelationToken);
+
+        _jobExecutorMock.Verify(x => x.Execute(job,
+            It.Is<JobExecutionContext>(c => c.QueueName == "emails"),
+            _scopeMock.Object, _serializerMock.Object, _pipelineBuilderMock.Object), Times.Once);
+    }
+
+    [Fact]
     public async Task ExecuteJob_NotRecurrent_Error_ExecutesAndHandlesFailed()
     {
         var job = new JobExecutionModel

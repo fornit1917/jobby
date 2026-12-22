@@ -150,7 +150,7 @@ public class JobbyBuilder : IJobbyComponentsConfigurable, IJobbyJobsConfigurable
 
     public IJobbyClient CreateJobbyClient()
     {
-        return new JobbyClient(CreateJobsFactory(), GetStorage());
+        return new JobbyClient(CreateJobsFactory(), GetStorage(), _metricsMiddleware != null ? MetricsService.Instance : null);
     }
 
     public IJobsFactory CreateJobsFactory()
