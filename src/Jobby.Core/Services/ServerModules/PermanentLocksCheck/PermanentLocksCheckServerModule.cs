@@ -35,6 +35,7 @@ internal class PermanentLocksCheckServerModule : IPermanentLocksCheckServerModul
             WaitingIntervalStartMs = settings.PermanentLockedFreezingIntervalSeconds * 1000,
             WaitingIntervalMaxMs = settings.PermanentLockedFreezingIntervalSeconds * 1000,
             WaitingIntervalFactor = 1,
+            DisableInFlightTracking = true,
             Queues = settings.Queues
                 .Where(x => !(x.DisableSerializableGroups ?? settings.DisableSerializableGroups ?? false))
                 .Select(x => new QueueServiceConfig.QueueConfig
@@ -48,7 +49,7 @@ internal class PermanentLocksCheckServerModule : IPermanentLocksCheckServerModul
         if (_freezingQueueServiceConfig.Queues.Count > 0)
         {
             var reader = new FreezePermanentLockedJobsQueueReader(storage);
-            _freezingQueue = queueServiceFactory.Create(reader, _freezingQueueServiceConfig, serverId);
+            _freezingQueue = queueServiceFactory.Create(reader, _freezingQueueServiceConfig, serverId, logger);
         }
         
         _cancellationTokenSource = new CancellationTokenSource();
@@ -84,11 +85,7 @@ internal class PermanentLocksCheckServerModule : IPermanentLocksCheckServerModul
         var frozenJobs = new List<JobWithGroupModel>(capacity: _settings.TakeToProcessingBatchSize);
         while (!cancellationToken.IsCancellationRequested)
         {
-            var waitingIntervalMs = _freezingQueue.GetWaitingIntervalMs();
-            if (waitingIntervalMs > 0)
-            {
-                await _timer.Delay(waitingIntervalMs, cancellationToken);
-            }
+            await _freezingQueue.WaitForNextReadAsync(cancellationToken);
 
             if (cancellationToken.IsCancellationRequested)
                 break;

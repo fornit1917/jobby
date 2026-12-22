@@ -43,7 +43,7 @@ internal class JobsExecutionServerModule : IJobsExecutionServerModule
             }).ToList()
         };
         var queueReader = new TakeToProcessingJobsQueueReader(storage);
-        _queueService = queueServiceFactory.Create<JobExecutionModel>(queueReader, queueServiceConfig, serverId);
+        _queueService = queueServiceFactory.Create<JobExecutionModel>(queueReader, queueServiceConfig, serverId, logger);
         
         _executionService = executionService;
         _postProcessingService = postProcessingService;
@@ -121,11 +121,14 @@ internal class JobsExecutionServerModule : IJobsExecutionServerModule
                 continue;
             }
 
-            var waitingIntervalMs = _queueService.GetWaitingIntervalMs();
-            if (waitingIntervalMs > 0)
+            try
             {
-                await _timer.Delay(waitingIntervalMs, cancellationToken);
+                await _queueService.WaitForNextReadAsync(cancellationToken);
             }
+            catch (OperationCanceledException)
+            {
+            }
+            
             if (cancellationToken.IsCancellationRequested)
             {
                 _semaphore.Release();
@@ -192,6 +195,20 @@ internal class JobsExecutionServerModule : IJobsExecutionServerModule
         }
         finally
         {
+            // Free the queue parallelism slot before releasing the semaphore:
+            // this way, when the polling loop wakes up, the queue service already
+            // knows the job's queue can take more jobs.
+            try
+            {
+                _queueService.OnJobCompleted(job.QueueName);
+            }
+            catch (Exception ex)
+            {
+                // must not skip the semaphore release below, otherwise
+                // the server's parallelism slot is leaked permanently
+                _logger.LogError(ex, "Error notifying queue service about completed job {JobId}", job.Id);
+            }
+            
             _semaphore.Release();
         }
     }

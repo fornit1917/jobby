@@ -20,7 +20,7 @@ public class QueueServiceFactoryTests
     }
 
     [Fact]
-    public void OneQueue_CreatesSingleQueueService()
+    public void OneQueue_CreatesMultiQueueService()
     {
         var config = new QueueServiceConfig
         {
@@ -29,14 +29,15 @@ public class QueueServiceFactoryTests
                 new()
                 {
                     QueueName = "q1",
+                    MaxBatchSize = 1,
                 }
             ]
         };
         var factory = new QueueServiceFactory();
-        
+
         var service = factory.Create(_queueItemsReaderMock.Object, config, ServerId);
-        
-        Assert.True(service is SingleQueueService<JobExecutionModel>);
+
+        Assert.True(service is MultiQueueService<JobExecutionModel>);
     }
 
     [Fact]
@@ -49,10 +50,12 @@ public class QueueServiceFactoryTests
                 new()
                 {
                     QueueName = "q1",
+                    MaxBatchSize = 1,
                 },
                 new()
                 {
                     QueueName = "q2",
+                    MaxBatchSize = 1,
                 }
             ]
         };

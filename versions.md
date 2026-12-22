@@ -5,6 +5,8 @@
 - Added `QueueName` to `JobExecutionContext` — the name of the queue the job was taken from
 - Added the `jobby.inst.jobs.created` metric: number of jobs created through `IJobbyClient` (same tags as the other metrics). It is reported on the instance that creates the job and requires `UseMetrics()` to be called before `CreateJobbyClient()`
 - All `jobby.inst.jobs.*` metrics now also carry the `queue_name` and `is_recurrent` tags — an additional label on existing series; update queries that rely on an exact label set
+- Fixed per-queue `MaxDegreeOfParallelism` enforcement
+- Refactoring of Multi-Queues 
 
 ## v1.1.0 (2026-12-02)
 

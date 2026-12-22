@@ -126,6 +126,75 @@ public class FreezeUnfreezeIntegrationTests
         }
     }
 
+    [Fact]
+    public async Task PermanentlyLockedGroup_MoreJobsThanTakeToProcessingBatchSize_AllJobsFrozen()
+    {
+        // Regression test: the freezing reader runs through a queue service with
+        // in-flight tracking disabled. If tracking were enabled, the first full
+        // batch (TakeToProcessingBatchSize frozen jobs) would use up the parallelism
+        // budget and take the queue out of rotation, so all remaining jobs of the
+        // group would never be frozen.
+        await using var dbContext = await DbHelper.CreateContextAndClearDbAsync();
+        var executed = new ExecutedCommandsList();
+
+        var jobbyBuilder = new JobbyBuilder();
+        jobbyBuilder.UsePostgresql(DbHelper.DataSource);
+        jobbyBuilder.UseExecutionScopeFactory(new TestJobbyExecutionScopeFactory(executed));
+        jobbyBuilder.UseServerSettings(new JobbyServerSettings
+        {
+            PollingIntervalMs = 100,
+            TakeToProcessingBatchSize = 2,
+            HeartbeatIntervalSeconds = 1,
+            PermanentLockedFreezingIntervalSeconds = 1,
+        });
+        jobbyBuilder.AddOrReplaceJob<TestJobCommand, TestJobCommandHandler>();
+
+        var client = jobbyBuilder.CreateJobbyClient();
+        var server = jobbyBuilder.CreateJobbyServer();
+        await server.StartBackgroundServiceAsync();
+
+        var groupId = Guid.NewGuid().ToString();
+
+        // the locker: fails permanently and locks the group
+        var lockerCommand = new TestJobCommand
+        {
+            ExceptionToThrow = new Exception("locker job failed")
+        };
+        await client.EnqueueCommandAsync(lockerCommand, new JobOpts
+        {
+            SerializableGroupId = groupId,
+            LockGroupIfFailed = true,
+            StartTime = DateTime.UtcNow.AddMinutes(-5),
+        });
+
+        // more queued group jobs than one freezing batch (TakeToProcessingBatchSize = 2)
+        var jobIds = new List<Guid>();
+        for (var i = 0; i < 5; i++)
+        {
+            var command = new TestJobCommand();
+            jobIds.Add(await client.EnqueueCommandAsync(command, new JobOpts
+            {
+                SerializableGroupId = groupId,
+                LockGroupIfFailed = true,
+                StartTime = DateTime.UtcNow.AddMinutes(-4 + i),
+            }));
+        }
+
+        try
+        {
+            // all group jobs are frozen, including those beyond the first batch
+            var allFrozen = await WaitUntilAsync(async () => await dbContext.Jobs
+                .CountAsync(x => x.Status == JobStatus.Frozen && jobIds.Contains(x.Id),
+                    cancellationToken: TestContext.Current.CancellationToken) == jobIds.Count,
+                TimeSpan.FromSeconds(15));
+            Assert.True(allFrozen, $"Only part of group jobs were frozen: expected {jobIds.Count}");
+        }
+        finally
+        {
+            server.SendStopSignal();
+        }
+    }
+
     private static async Task<bool> WaitUntilAsync(Func<Task<bool>> condition, TimeSpan timeout)
     {
         var deadline = DateTime.UtcNow + timeout;

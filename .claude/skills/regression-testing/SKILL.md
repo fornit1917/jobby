@@ -213,6 +213,12 @@ sub-checks), S17, S24 tracing flags, S25's `CompleteWithBatching`, etc.
 - **Extract `Value` from `job_param` via the JSON operator**, not string patterns:
   `job_param::json->>'Value'` — substring/regex extraction with quotes breaks on the
   nested-quote escaping of the psql wrapper (bit in practice in S7).
+- **Never call `wsl` through a shell variable in loops** (`DB="wsl -u root -e bash -c ..."; $DB "<SQL>"`):
+  in Git Bash on Windows the variable expansion re-resolves `wsl` with mangled arguments
+  (bitten in practice in S5: every call failed with `C:/Program: No such file or directory`
+  and the whole 15-sample poll loop produced empty values). Write the full
+  `wsl -u root -e bash -c "/mnt/d/projects/jobby/temp/regression/db.sh \"<SQL>\""` invocation
+  on every call instead.
 - **Activity blocks: fields are separated by runs of spaces**, so `grep "DisplayName: DemoJob"`
   never matches; and when parsing blocks with awk, reset extracted fields at each
   `Activity.TraceId:` line — `ParentSpanId` is present only in some blocks and otherwise
@@ -412,12 +418,31 @@ responses), and verdict PASS/FAIL.
 3. After the time passes: executed once; row deleted (DeleteCompleted=true).
 **Expected:** not executed before `StartAfter`, executed once after.
 
-### S5. Jobs in different queues
-1. Enqueue two jobs with `"QueueName":"heavy"` and one job to the default queue (any `DelayMs`).
-2. All three jobs execute and complete.
-3. DB during execution: rows with `queue_name` as requested.
-**Expected:** jobs from all configured queues are picked up and executed (do NOT assert
-   per-queue `MaxDegreeOfParallelism` behavior — known to be broken, out of scope).
+### S5. Jobs in different queues; per-queue MaxDegreeOfParallelism is enforced
+The default config already serves the queues needed here — `default`, `recurrent` and
+`heavy` with `MaxDegreeOfParallelism=1` (§5) — so this scenario is enqueue-and-observe,
+no config edits or restarts.
+1. TRUNCATE `jobby_jobs` (clean slate for the count checks below).
+2. Create ~100 jobs via 5 calls to `/jobs/enqueue-batch`, 20 commands per call, splitting
+   each batch between the two queues: ~14 jobs `{"Value":"s5-<batch>-<n>","DelayMs":50}`
+   to `default` and ~6 to `heavy` (Values unique per job so executions are countable in
+   logs; no `ShouldBeFailed` — all must succeed). Verify each response returns 20 ids.
+3. While the jobs drain, poll the DB every ~1 s (cap at 15 s) and check BOTH things on
+   every sample:
+   - progress: `SELECT count(*) FROM jobby_jobs WHERE job_name='DemoJob'` (excluding the
+     startup `EmptyRecurrentJob` row) decreases toward 0 — with `DeleteCompleted=true`
+     a disappeared row means that job completed;
+   - concurrency sample: `SELECT count(*) FROM jobby_jobs WHERE queue_name='heavy'
+     AND status=2` must be ≤ 1 in EVERY sample — `heavy` has `MaxDegreeOfParallelism=1`,
+     and 2+ concurrent heavy rows are the pre-fix bug this scenario exists to catch.
+4. Success criteria (before the 15 s timeout): the DemoJob row count reaches 0 AND the
+   sum of `Executing demo job, value is s5-` lines in the instance log equals the number
+   of enqueued jobs (each executed exactly once).
+**Expected:** ~100 jobs distributed over `default` and `heavy` all execute exactly once
+   and complete within 15 s; the `heavy` queue never exceeds 1 concurrent execution and
+   does not stall — after each heavy job completes, the next one starts without waiting
+   out the whole polling backoff (this is the regression check for the per-queue
+   `MaxDegreeOfParallelism` fix).
 
 ### S6. Job creation via EF Core
 1. `POST /jobs/enqueue-job-by-ef` `{"Value":"s6"}`.
