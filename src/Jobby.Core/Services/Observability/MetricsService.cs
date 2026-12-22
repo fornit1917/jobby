@@ -75,6 +75,7 @@ internal class MetricsService : IMetricsService
         {
             new KeyValuePair<string, object?>("job_name", ctx.JobName),
             new KeyValuePair<string, object?>("queue_name", ctx.QueueName),
+            new KeyValuePair<string, object?>("is_recurrent", ctx.IsRecurrent),
         };
         return tagList;
     }

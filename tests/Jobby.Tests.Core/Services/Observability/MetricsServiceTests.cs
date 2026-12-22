@@ -60,6 +60,7 @@ public sealed class MetricsServiceTests : IDisposable
         Assert.Single(_tags);
         Assert.Contains(_tags[0], x => x.Key == "job_name" && x.Value as string == Ctx.JobName);
         Assert.Contains(_tags[0], x => x.Key == "queue_name" && x.Value as string == Ctx.QueueName);
+        Assert.Contains(_tags[0], x => x.Key == "is_recurrent" && x.Value is false);
     }
 
     [Fact]
@@ -73,6 +74,7 @@ public sealed class MetricsServiceTests : IDisposable
         Assert.Single(_tags);
         Assert.Contains(_tags[0], x => x.Key == "job_name" && x.Value as string == Ctx.JobName);
         Assert.Contains(_tags[0], x => x.Key == "queue_name" && x.Value as string == Ctx.QueueName);
+        Assert.Contains(_tags[0], x => x.Key == "is_recurrent" && x.Value is false);
     }
 
     [Fact]
@@ -86,6 +88,7 @@ public sealed class MetricsServiceTests : IDisposable
         Assert.Single(_tags);
         Assert.Contains(_tags[0], x => x.Key == "job_name" && x.Value as string == Ctx.JobName);
         Assert.Contains(_tags[0], x => x.Key == "queue_name" && x.Value as string == Ctx.QueueName);
+        Assert.Contains(_tags[0], x => x.Key == "is_recurrent" && x.Value is false);
     }
 
     [Fact]
@@ -99,6 +102,7 @@ public sealed class MetricsServiceTests : IDisposable
         Assert.Single(_tags);
         Assert.Contains(_tags[0], x => x.Key == "job_name" && x.Value as string == Ctx.JobName);
         Assert.Contains(_tags[0], x => x.Key == "queue_name" && x.Value as string == Ctx.QueueName);
+        Assert.Contains(_tags[0], x => x.Key == "is_recurrent" && x.Value is false);
     }
 
     [Fact]
@@ -113,6 +117,7 @@ public sealed class MetricsServiceTests : IDisposable
         Assert.Single(_tags);
         Assert.Contains(_tags[0], x => x.Key == "job_name" && x.Value as string == Ctx.JobName);
         Assert.Contains(_tags[0], x => x.Key == "queue_name" && x.Value as string == Ctx.QueueName);
+        Assert.Contains(_tags[0], x => x.Key == "is_recurrent" && x.Value is false);
     }
 
     private void ListenLongMetric(string metricName)

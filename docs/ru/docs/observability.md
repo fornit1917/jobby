@@ -11,7 +11,7 @@ Jobby может собирать несколько метрик о выпол�
 - **jobby.inst.jobs.failed** - количество упавших после последней попытки задач плюс количество неудачных запусков рекуррентных задач
 - **jobby.inst.jobs.duration** - гистограмма времени выполнения задач
 
-У всех метрик есть теги `job_name` и `queue_name`; у `jobby.inst.jobs.created` также есть тег `is_recurrent`. Имя очереди доступно в middleware и обработчиках как `JobExecutionContext.QueueName`.
+У всех метрик есть теги `job_name`, `queue_name` и `is_recurrent`. Имя очереди доступно в middleware и обработчиках как `JobExecutionContext.QueueName`.
 
 Для включения сбора метрик необходимо при конфигурации вызвать метод `UseMetrics`:
 

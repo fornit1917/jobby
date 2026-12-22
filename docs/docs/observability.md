@@ -11,7 +11,7 @@ Jobby can collect several metrics about background job execution separately for 
 - **jobby.inst.jobs.failed** - number of jobs that failed after their last attempt plus the number of failed recurring job runs
 - **jobby.inst.jobs.duration** - histogram of job execution durations
 
-All metrics have the `job_name` and `queue_name` tags; `jobby.inst.jobs.created` also has the `is_recurrent` tag. The queue name is also available to middlewares and handlers as `JobExecutionContext.QueueName`.
+All metrics have the `job_name`, `queue_name` and `is_recurrent` tags. The queue name is also available to middlewares and handlers as `JobExecutionContext.QueueName`.
 
 To enable metrics collection, call the `UseMetrics` method during configuration:
 
